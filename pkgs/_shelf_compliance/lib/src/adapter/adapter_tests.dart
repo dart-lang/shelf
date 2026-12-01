@@ -566,12 +566,28 @@ void testAll(
           return Response(123, body: const Stream<List<int>>.empty());
         });
 
-        var response = await get();
-        expect(
-          response.headers,
-          isNot(contains(HttpHeaders.transferEncodingHeader)),
-        );
-        expect(response.body, isEmpty);
+        // Per RFC 9110 §15.2, 1xx responses (other than 101) are interim, so a
+        // compliant HTTP/1.1 client waits for a final response rather than
+        // returning the 1xx response. Inspect the raw response over a socket.
+        final socket = await Socket.connect('localhost', serverPort());
+        try {
+          socket.write(
+            'GET / HTTP/1.1\r\n'
+            'Host: localhost:${serverPort()}\r\n'
+            'Connection: close\r\n'
+            '\r\n',
+          );
+        } finally {
+          await socket.close();
+        }
+
+        final rawResponse = await utf8.decodeStream(socket);
+        final parts = rawResponse.split('\r\n\r\n');
+        expect(parts.length, equals(2));
+        final headerSection = parts[0].toLowerCase();
+        expect(headerSection, matches(RegExp(r'^http/1\.1 123(\s|$)')));
+        expect(headerSection, isNot(contains('transfer-encoding:')));
+        expect(parts[1], isEmpty);
       });
 
       test('status code is 204', () async {
