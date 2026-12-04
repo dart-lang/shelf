@@ -1,3 +1,10 @@
+## 3.0.4-wip
+
+* Build `package:` lookup URIs with `Uri(scheme: 'package', pathSegments: ...)`
+  so percent-escapes in decoded package names (e.g. double-encoded requests) are
+  not re-decoded during isolate package resolution, avoiding spurious cache
+  entries and unhandled `ArgumentError`s.
+
 ## 3.0.3
 
 * Reject request path segments equal to `.` or `..`, or containing encoded path

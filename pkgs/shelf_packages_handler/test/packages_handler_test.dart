@@ -311,6 +311,28 @@ void main() {
       expect(response.statusCode, equals(404));
     });
 
+    test('404s for double-encoded and reserved-char isolate-resolved package '
+        'names', () async {
+      final handler = packagesDirHandler();
+      for (final packageName in [
+        's%2568elf_packages_handler',
+        '%2573helf_packages_handler',
+        'shelf_packages_handler%23frag',
+        'shelf_packages_handler%3Fquery',
+        '%252e%252e',
+      ]) {
+        final request = Request(
+          'GET',
+          Uri.parse(
+            'http://example.com/packages/$packageName/'
+            'shelf_packages_handler.dart',
+          ),
+        );
+        final response = await handler(request);
+        expect(response.statusCode, equals(404), reason: packageName);
+      }
+    });
+
     test(
       'blocks climbing out of a symlinked subdirectory via encoded slashes',
       () async {
