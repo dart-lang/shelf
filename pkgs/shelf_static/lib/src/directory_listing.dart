@@ -169,8 +169,11 @@ Future<Response> listDirectory(
   String dirPath, {
   bool serveFilesOutsidePath = false,
 }) async {
-  if (!path.isWithin(fileSystemPath, dirPath) &&
-      !path.equals(fileSystemPath, dirPath)) {
+  if (fileSystemPath.contains('\x00') ||
+      dirPath.contains('\x00') ||
+      _hasParentTraversalAfterRoot(fileSystemPath, dirPath) ||
+      (!path.isWithin(fileSystemPath, dirPath) &&
+          !path.equals(fileSystemPath, dirPath))) {
     return Response.notFound('Not Found');
   }
 
@@ -275,3 +278,20 @@ Future<Response> listDirectory(
     headers: {HttpHeaders.contentTypeHeader: 'text/html'},
   );
 }
+
+bool _hasParentTraversalAfterRoot(String fileSystemPath, String dirPath) {
+  final rootSegments = path.split(fileSystemPath);
+  final dirSegments = path.split(dirPath);
+  var sharedPrefix = 0;
+  while (sharedPrefix < rootSegments.length &&
+      sharedPrefix < dirSegments.length &&
+      _segmentsEqual(rootSegments[sharedPrefix], dirSegments[sharedPrefix])) {
+    sharedPrefix++;
+  }
+  return dirSegments.skip(sharedPrefix).contains('..');
+}
+
+bool _segmentsEqual(String a, String b) => path.style == path.Style.windows
+    ? a.replaceAll('\\', '/').toLowerCase() ==
+          b.replaceAll('\\', '/').toLowerCase()
+    : a == b;

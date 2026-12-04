@@ -133,6 +133,44 @@ void main() {
     },
   );
 
+  test('blocks parent traversal after a symlink when serveFilesOutsidePath '
+      'is true', () async {
+    await d.dir('outside', [
+      d.file('secret.txt', 'secret'),
+      d.dir('nested', [d.file('nested.txt', 'nested')]),
+    ]).create();
+    final filesDir = p.join(d.sandbox, 'files');
+    final linkPath = p.join(filesDir, 'symlink_nested');
+    Link(linkPath).createSync(p.join(d.sandbox, 'outside', 'nested'));
+
+    final response = await listDirectory(
+      filesDir,
+      p.join(linkPath, '..'),
+      serveFilesOutsidePath: true,
+    );
+    expect(response.statusCode, HttpStatus.notFound);
+  }, testOn: '!windows');
+
+  test('blocks NUL bytes in listDirectory paths', () async {
+    final filesDir = p.join(d.sandbox, 'files');
+    final response = await listDirectory(
+      filesDir,
+      '${p.join(filesDir, 'empty subfolder')}\x00',
+      serveFilesOutsidePath: true,
+    );
+    expect(response.statusCode, HttpStatus.notFound);
+  });
+
+  test('allows listDirectory when fileSystemPath itself contains ..', () async {
+    final nonNormalizedRoot = p.join(d.sandbox, 'files', '..', 'files');
+    final response = await listDirectory(
+      nonNormalizedRoot,
+      nonNormalizedRoot,
+      serveFilesOutsidePath: true,
+    );
+    expect(response.statusCode, HttpStatus.ok);
+  });
+
   test(
     'blocks listing symlinked directory outside of root by default',
     () async {
