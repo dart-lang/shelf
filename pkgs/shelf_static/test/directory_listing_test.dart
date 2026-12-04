@@ -161,16 +161,6 @@ void main() {
     expect(response.statusCode, HttpStatus.notFound);
   });
 
-  test('allows listDirectory when fileSystemPath itself contains ..', () async {
-    final nonNormalizedRoot = p.join(d.sandbox, 'files', '..', 'files');
-    final response = await listDirectory(
-      nonNormalizedRoot,
-      nonNormalizedRoot,
-      serveFilesOutsidePath: true,
-    );
-    expect(response.statusCode, HttpStatus.ok);
-  });
-
   test(
     'blocks listing symlinked directory outside of root by default',
     () async {

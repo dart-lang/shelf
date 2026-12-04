@@ -1,7 +1,7 @@
 ## 1.2.2-wip
 
-* Internal defense-in-depth: reject NUL bytes and `..` segments beyond
-  `fileSystemPath` in `listDirectory`.
+* Internal defense-in-depth: reject NUL bytes and `..` segments in `dirPath` in
+  `listDirectory`.
 
 ## 1.2.1
 

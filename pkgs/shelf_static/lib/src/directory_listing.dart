@@ -164,16 +164,27 @@ String _formatDate(DateTime date) {
   return '$y-$m-$d $h:$min';
 }
 
+/// Returns an HTML directory listing for [dirPath], which must lie within
+/// [fileSystemPath].
+///
+/// Callers are expected to pass a canonical [fileSystemPath] (for example,
+/// resolved via [Directory.resolveSymbolicLinksSync]). Any [dirPath] containing
+/// NUL bytes or `..` segments is rejected with `404 Not Found`.
 Future<Response> listDirectory(
   String fileSystemPath,
   String dirPath, {
   bool serveFilesOutsidePath = false,
 }) async {
-  if (fileSystemPath.contains('\x00') ||
-      dirPath.contains('\x00') ||
-      _hasParentTraversalAfterRoot(fileSystemPath, dirPath) ||
-      (!path.isWithin(fileSystemPath, dirPath) &&
-          !path.equals(fileSystemPath, dirPath))) {
+  // Reject NUL bytes (which otherwise cause Directory.list to throw) and any
+  // `..` segment before checking lexical containment: `package:path` collapses
+  // `symlink/..` lexically, whereas the OS resolves the symlink first and lets
+  // `..` climb outside the symlink target when `serveFilesOutsidePath` is true.
+  if (dirPath.contains('\x00') || path.split(dirPath).contains('..')) {
+    return Response.notFound('Not Found');
+  }
+
+  if (!path.isWithin(fileSystemPath, dirPath) &&
+      !path.equals(fileSystemPath, dirPath)) {
     return Response.notFound('Not Found');
   }
 
@@ -278,20 +289,3 @@ Future<Response> listDirectory(
     headers: {HttpHeaders.contentTypeHeader: 'text/html'},
   );
 }
-
-bool _hasParentTraversalAfterRoot(String fileSystemPath, String dirPath) {
-  final rootSegments = path.split(fileSystemPath);
-  final dirSegments = path.split(dirPath);
-  var sharedPrefix = 0;
-  while (sharedPrefix < rootSegments.length &&
-      sharedPrefix < dirSegments.length &&
-      _segmentsEqual(rootSegments[sharedPrefix], dirSegments[sharedPrefix])) {
-    sharedPrefix++;
-  }
-  return dirSegments.skip(sharedPrefix).contains('..');
-}
-
-bool _segmentsEqual(String a, String b) => path.style == path.Style.windows
-    ? a.replaceAll('\\', '/').toLowerCase() ==
-          b.replaceAll('\\', '/').toLowerCase()
-    : a == b;
