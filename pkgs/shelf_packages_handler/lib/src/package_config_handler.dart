@@ -54,7 +54,7 @@ class PackageConfigHandler {
       packageUri = _packageMap[packageName];
     } else {
       packageUri = await Isolate.resolvePackageUri(
-        Uri(scheme: 'package', path: '$packageName/'),
+        Uri(scheme: 'package', pathSegments: [packageName, '']),
       );
     }
 
