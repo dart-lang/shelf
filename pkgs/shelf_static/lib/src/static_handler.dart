@@ -26,9 +26,9 @@ final _defaultMimeTypeResolver = MimeTypeResolver();
 /// Accessing a path containing symbolic links will succeed only if the resolved
 /// path is within [fileSystemPath]. To allow following symbolic links that
 /// resolve to paths outside of [fileSystemPath], set [serveFilesOutsidePath] to
-/// `true`. Request path segments containing `.`, `..`, NUL bytes, encoded path
-/// separators (`%2F`, and `%5C` on Windows), or `:` on Windows are always
-/// rejected with a `404 Not Found` response.
+/// `true`. Request path segments equal to `.` or `..`, or containing NUL
+/// bytes, encoded path separators (`%2F`, and `%5C` on Windows), or `:` on
+/// Windows, are always rejected with a `404 Not Found` response.
 ///
 /// When a existing directory is requested and a [defaultDocument] is specified
 /// the directory is checked for a file with that name. If it exists, it is
@@ -115,20 +115,22 @@ Handler createStaticHandler(
         }
       }
       if (fileFound == null && listDirectories) {
-        if (!serveFilesOutsidePath) {
-          final String resolvedPath;
-          try {
-            resolvedPath = await Directory(fsPath).resolveSymbolicLinks();
-          } catch (_) {
-            return Response.notFound('Not Found');
-          }
-          if (!p.isWithin(fileSystemPath, resolvedPath) &&
-              !p.equals(fileSystemPath, resolvedPath)) {
-            return Response.notFound('Not Found');
-          }
-        }
         final uri = request.requestedUri;
-        if (!uri.path.endsWith('/')) return _redirectToAddTrailingSlash(uri);
+        if (!uri.path.endsWith('/')) {
+          if (!serveFilesOutsidePath) {
+            final String resolvedPath;
+            try {
+              resolvedPath = await Directory(fsPath).resolveSymbolicLinks();
+            } catch (_) {
+              return Response.notFound('Not Found');
+            }
+            if (!p.isWithin(fileSystemPath, resolvedPath) &&
+                !p.equals(fileSystemPath, resolvedPath)) {
+              return Response.notFound('Not Found');
+            }
+          }
+          return _redirectToAddTrailingSlash(uri);
+        }
         return listDirectory(
           fileSystemPath,
           fsPath,

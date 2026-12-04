@@ -1,7 +1,7 @@
 ## 1.2.1
 
-* Reject request path segments containing encoded path separators (`%2F`, and
-  `%5C` on Windows), `:` on Windows, NUL bytes, `.`, or `..` with
+* Reject request path segments equal to `.` or `..`, or containing encoded path
+  separators (`%2F`, and `%5C` on Windows), `:` on Windows, or NUL bytes with
   `404 Not Found`, even when `serveFilesOutsidePath` is `true` (note: this also
   changes in-root encoded slashes such as `/dir%2Fb.txt` from `200` to `404`).
   `serveFilesOutsidePath: true` continues to follow symbolic links inside

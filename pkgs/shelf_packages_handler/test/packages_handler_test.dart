@@ -90,6 +90,15 @@ void main() {
         expect(response.statusCode, equals(404));
       });
 
+      test('404s for a leading double slash', () async {
+        final request = Request(
+          'GET',
+          Uri.parse('http://example.com//foo/foo.dart'),
+        );
+        final response = await handler(request);
+        expect(response.statusCode, equals(404));
+      });
+
       test('supports dotted package names', () async {
         final dottedHandler = packagesHandler(
           packageMap: {'a.b.c': Uri.file('$dir/foo/')},
@@ -162,6 +171,20 @@ void main() {
         final response = await handler(Request('GET', Uri.parse(url)));
         expect(response.statusCode, equals(404), reason: url);
       }
+    });
+
+    test('404s for a double slash after /packages/', () async {
+      final handler = packagesDirHandler();
+      final response = await handler(
+        Request(
+          'GET',
+          Uri.parse(
+            'http://example.com/packages//shelf_packages_handler/'
+            'shelf_packages_handler.dart',
+          ),
+        ),
+      );
+      expect(response.statusCode, equals(404));
     });
 
     test('404s for a non-existent file within a packages directory', () async {
@@ -260,6 +283,11 @@ void main() {
         expect(response.body, isNot(contains('top secret')));
       });
     }
+
+    test('blocks double-slash before package name over HTTP', () async {
+      final response = await rawGet('/packages//foo/foo.dart');
+      expect(response.status, equals(404));
+    });
 
     test('blocks double-slash absolute path after package name', () async {
       final rawSuffix = secretFile.path.startsWith('/')

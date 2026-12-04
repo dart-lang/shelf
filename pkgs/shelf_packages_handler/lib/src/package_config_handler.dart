@@ -26,7 +26,7 @@ class PackageConfigHandler {
   /// The callback for handling a single request.
   Future<Response> handleRequest(Request request) async {
     final segments = request.url.pathSegments;
-    if (segments.isEmpty) {
+    if (segments.isEmpty || request.url.path.startsWith('/')) {
       return Response.notFound('Not found.');
     }
 
