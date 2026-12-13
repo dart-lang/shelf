@@ -16,7 +16,12 @@ void main(List<String> args) async {
   try {
     final result = parser.parse(args);
     address = result.option('address')!;
-    port = int.parse(result.option('port')!);
+    final portOpt = result.option('port')!;
+    final parsedPort = int.tryParse(portOpt);
+    if (parsedPort == null || parsedPort < 0 || parsedPort > 65535) {
+      throw FormatException('Invalid port "$portOpt": must be 0-65535.');
+    }
+    port = parsedPort;
   } on FormatException catch (e) {
     stderr
       ..writeln(e.message)

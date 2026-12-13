@@ -8,7 +8,7 @@ import 'package:shelf/shelf.dart' as shelf;
 import 'package:shelf/shelf_io.dart' as io;
 import 'package:shelf_static/shelf_static.dart';
 
-void main(List<String> args) {
+void main(List<String> args) async {
   final parser = _getParser();
 
   String address;
@@ -19,7 +19,12 @@ void main(List<String> args) {
   try {
     final result = parser.parse(args);
     address = result.option('address')!;
-    port = int.parse(result.option('port')!);
+    final portOpt = result.option('port')!;
+    final parsedPort = int.tryParse(portOpt);
+    if (parsedPort == null || parsedPort < 0 || parsedPort > 65535) {
+      throw FormatException('Invalid port "$portOpt": must be 0-65535.');
+    }
+    port = parsedPort;
     logging = result.flag('logging');
     listDirectories = result.flag('list-directories');
   } on FormatException catch (e) {
@@ -57,9 +62,8 @@ void main(List<String> args) {
     ),
   );
 
-  io.serve(handler, address, port).then((server) {
-    print('Serving at http://${server.address.host}:${server.port}');
-  });
+  final server = await io.serve(handler, address, port);
+  print('Serving at http://${server.address.host}:${server.port}');
 }
 
 ArgParser _getParser() => ArgParser()
