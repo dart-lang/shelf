@@ -84,7 +84,8 @@ class Api {
   }
 }
 
-// Run shelf server and host a [Service] instance on port 8080.
+// Run shelf server and host a [Service] instance on the address and port
+// given on the command line (default localhost:8080).
 void main(List<String> args) async {
   final parser = _getParser();
 
@@ -92,20 +93,21 @@ void main(List<String> args) async {
   int port;
   try {
     final result = parser.parse(args);
-    address = result['address'] as String;
-    port = int.parse(result['port'] as String);
+    address = result.option('address')!;
+    port = int.parse(result.option('port')!);
   } on FormatException catch (e) {
     stderr
       ..writeln(e.message)
       ..writeln(parser.usage);
     // http://linux.die.net/include/sysexits.h
     // #define EX_USAGE	64	/* command line usage error */
-    exit(64);
+    exitCode = 64;
+    return;
   }
 
   final service = Service();
   final server = await shelf_io.serve(service.handler, address, port);
-  print('Server running on localhost:${server.port}');
+  print('Server running on http://${server.address.host}:${server.port}');
 }
 
 ArgParser _getParser() => ArgParser()

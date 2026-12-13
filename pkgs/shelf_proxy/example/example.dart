@@ -16,16 +16,17 @@ Future<void> main(List<String> args) async {
   String targetAddress;
   try {
     final result = parser.parse(args);
-    address = result['address'] as String;
-    port = int.parse(result['port'] as String);
-    targetAddress = result['targetAddress'] as String;
+    address = result.option('address')!;
+    port = int.parse(result.option('port')!);
+    targetAddress = result.option('target-address')!;
   } on FormatException catch (e) {
     stderr
       ..writeln(e.message)
       ..writeln(parser.usage);
     // http://linux.die.net/include/sysexits.h
     // #define EX_USAGE	64	/* command line usage error */
-    exit(64);
+    exitCode = 64;
+    return;
   }
 
   final server = await shelf_io.serve(
@@ -48,7 +49,7 @@ ArgParser _getParser() => ArgParser()
     help: 'Address to listen on',
   )
   ..addOption(
-    'targetAddress',
+    'target-address',
     abbr: 't',
     defaultsTo: 'https://dart.dev',
     help: 'Address proxying for',

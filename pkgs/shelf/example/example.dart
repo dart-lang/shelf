@@ -23,7 +23,8 @@ void main(List<String> args) async {
       ..writeln(parser.usage);
     // http://linux.die.net/include/sysexits.h
     // #define EX_USAGE	64	/* command line usage error */
-    exit(64);
+    exitCode = 64;
+    return;
   }
 
   var handler = const Pipeline()
