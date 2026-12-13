@@ -1,6 +1,37 @@
-## 1.1.3-wip
+## 1.2.1
 
-* Require Dart `^3.0.0`.
+* Reject request path segments equal to `.` or `..`, or containing encoded path
+  separators (`%2F`, and `%5C` on Windows), `:` on Windows, or NUL bytes with
+  `404 Not Found`, even when `serveFilesOutsidePath` is `true` (note: this also
+  changes in-root encoded slashes such as `/dir%2Fb.txt` from `200` to `404`).
+  `serveFilesOutsidePath: true` continues to follow symbolic links inside
+  `fileSystemPath` that point outside it.
+* Check symlink containment before issuing trailing-slash redirects when
+  `listDirectories` is `true` and `serveFilesOutsidePath` is `false`.
+* Ignore invalid `If-Modified-Since` headers instead of failing the request
+  with a `FormatException`.
+
+## 1.2.0
+
+* Fix unhandled `FormatException` / HTTP 500 error when parsing oversized integer
+  values in HTTP `Range` headers, and ignore suffix ranges that select zero bytes.
+* Truncate microseconds in addition to milliseconds when comparing file
+  modification times against `If-Modified-Since` headers.
+* Replace static, blocking `dart:io` operations (such as `statSync()` and
+  `File.existsSync()`) with their asynchronous equivalents. This prevents
+  `createStaticHandler` from blocking the Dart isolate event loop, dramatically
+  improving performance for highly concurrent web servers.
+* Add `generateETag` and `maxAge` parameters to `createStaticHandler` and
+  `createFileHandler` to support `ETag` and `Cache-Control` headers. 
+  Default ETags are generated based on file size and modified time.
+* Redesign the `listDirectory` HTML output to use a modern, responsive table
+  layout with inline SVG icons, file sizes, and last modified dates.
+* Require Dart `^3.9.0`.
+
+## 1.1.3
+
+* Require Dart `^3.3.0`.
+* Update `package:mime` constraint to `>=1.0.0 <3.0.0`. 
 
 ## 1.1.2
 

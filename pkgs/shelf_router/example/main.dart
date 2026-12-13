@@ -55,7 +55,11 @@ class Service {
       return Response.notFound('Page not found');
     });
 
-    return router.call;
+    // Set up your Pipeline with any middleware you want to use and set the
+    // router as the handler.
+    return const Pipeline()
+        .addMiddleware(logRequests())
+        .addHandler(router.call);
   }
 }
 
@@ -106,5 +110,9 @@ void main(List<String> args) async {
 
 ArgParser _getParser() => ArgParser()
   ..addOption('port', abbr: 'p', defaultsTo: '8080', help: 'Port to listen on')
-  ..addOption('address',
-      abbr: 'a', defaultsTo: 'localhost', help: 'Address to listen on');
+  ..addOption(
+    'address',
+    abbr: 'a',
+    defaultsTo: 'localhost',
+    help: 'Address to listen on',
+  );

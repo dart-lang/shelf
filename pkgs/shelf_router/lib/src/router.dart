@@ -19,7 +19,7 @@ import 'package:http_methods/http_methods.dart';
 import 'package:meta/meta.dart' show sealed;
 import 'package:shelf/shelf.dart';
 
-import 'router_entry.dart' show RouterEntry;
+import 'trie.dart';
 
 /// Get a URL parameter captured by the [Router].
 @Deprecated('Use Request.params instead')
@@ -58,13 +58,16 @@ extension RouterParams on Request {
   }
 }
 
-/// Middleware to remove body from request.
-final _removeBody = createMiddleware(responseHandler: (r) {
-  if (r.headers.containsKey('content-length')) {
-    r = r.change(headers: {'content-length': '0'});
+/// Middleware to remove body from response for HEAD requests.
+Handler _removeBody(Handler handler) => (request) {
+  Response processResponse(Response r) => r.change(body: const <int>[]);
+
+  final response = handler(request);
+  if (response is Future<Response>) {
+    return response.then(processResponse);
   }
-  return r.change(body: <int>[]);
-});
+  return processResponse(response);
+};
 
 /// A shelf [Router] routes requests to handlers based on HTTP verb and route
 /// pattern.
@@ -110,7 +113,7 @@ final _removeBody = createMiddleware(responseHandler: (r) {
 /// constructor parameter.
 @sealed
 class Router {
-  final List<RouterEntry> _routes = [];
+  final _routes = Trie();
   final Handler _notFoundHandler;
 
   /// Creates a new [Router] routing requests to handlers.
@@ -118,13 +121,13 @@ class Router {
   /// The [notFoundHandler] will be invoked for requests where no matching route
   /// was found. By default, a simple [Response.notFound] will be used instead.
   Router({Handler notFoundHandler = _defaultNotFound})
-      : _notFoundHandler = notFoundHandler;
+    : _notFoundHandler = notFoundHandler;
 
   /// Add [handler] for [verb] requests to [route].
   ///
   /// If [verb] is `GET` the [handler] will also be called for `HEAD` requests
   /// matching [route]. This is because handling `GET` requests without handling
-  /// `HEAD` is always wrong. To explicitely implement a `HEAD` handler it must
+  /// `HEAD` is always wrong. To explicitly implement a `HEAD` handler it must
   /// be registered before the `GET` handler.
   void add(String verb, String route, Function handler) {
     if (!isHttpMethod(verb)) {
@@ -135,14 +138,14 @@ class Router {
     if (verb == 'GET') {
       // Handling in a 'GET' request without handling a 'HEAD' request is always
       // wrong, thus, we add a default implementation that discards the body.
-      _routes.add(RouterEntry('HEAD', route, handler, middleware: _removeBody));
+      _routes.add('HEAD', route, handler, middleware: _removeBody);
     }
-    _routes.add(RouterEntry(verb, route, handler));
+    _routes.add(verb, route, handler);
   }
 
   /// Handle all request to [route] using [handler].
   void all(String route, Function handler) {
-    _routes.add(RouterEntry('ALL', route, handler));
+    _routes.add('ALL', route, handler);
   }
 
   /// Mount a handler below a prefix.
@@ -173,9 +176,7 @@ class Router {
   ///
   /// This method allows a Router instance to be a [Handler].
   Future<Response> call(Request request) async {
-    // Note: this is a great place to optimize the implementation by building
-    //       a trie for faster matching... left as an exercise for the reader :)
-    for (var route in _routes) {
+    for (var route in _routes.getCandidates(request.url.path)) {
       if (route.verb != request.method.toUpperCase() && route.verb != 'ALL') {
         continue;
       }

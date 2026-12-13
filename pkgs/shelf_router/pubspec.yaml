@@ -1,16 +1,17 @@
 name: shelf_router
-version: 1.1.5-wip
+version: 1.1.5
 description: >
   A convenient request router for the shelf web-framework, with support for
   URL-parameters, nested routers and routers generated from source annotations.
 repository: https://github.com/dart-lang/shelf/tree/master/pkgs/shelf_router
+issue_tracker: https://github.com/dart-lang/shelf/issues?q=is%3Aissue+is%3Aopen+label%3Apackage%3Ashelf_router
 
 topics:
   - server
   - shelf
 
 environment:
-  sdk: ^3.0.0
+  sdk: ^3.9.0
 
 dependencies:
   http_methods: ^1.1.0
@@ -19,6 +20,7 @@ dependencies:
 
 dev_dependencies:
   args: ^2.0.0
-  dart_flutter_team_lints: ^2.0.0
+  benchmark_harness: ^2.3.1
+  dart_flutter_team_lints: ^3.0.0
   http: '>=0.13.0 <2.0.0'
   test: ^1.16.0

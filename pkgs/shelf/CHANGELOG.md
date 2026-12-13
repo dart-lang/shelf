@@ -1,6 +1,25 @@
-## 1.4.2-wip
+## 1.4.4-wip
 
-* Require Dart ^3.0.0
+## 1.4.3
+
+* `shelf_io` now resolves the `shelf.io.connection_info` context value
+  lazily. `dart:io` does not cache `HttpRequest.connectionInfo`, so building it
+  for every request spent two `getpeername` calls on a value most handlers
+  never read. The fields are now read from the socket on
+  first access and cached, so handlers that use it pay exactly what they did
+  before and handlers that do not pay nothing. If the connection is already
+  gone, a `StateError` is now thrown when a field is read, rather than a null
+  check failing while the `Request` was being built.
+* Require `sdk: ^3.9.0`.
+* Join multiple `Cookie` request-header values with `'; '` instead of `','`
+  in the single-value `headers` map, following the cookie-string grammar of
+  [RFC 6265 section 5.4](https://datatracker.ietf.org/doc/html/rfc6265#section-5.4).
+
+## 1.4.2
+
+* `Headers`: added the `fromEntries`  constructor.
+* Require `http_parser`: ^4.1.0
+* Require Dart `^3.4.0`.
 
 ## 1.4.1
 
@@ -276,7 +295,7 @@
 
 ## 0.6.1+2
 
-* `logRequests` outputs a better message a request has a query string.
+* `logRequests` outputs a better message if a request has a query string.
 
 ## 0.6.1+1
 

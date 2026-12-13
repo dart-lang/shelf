@@ -1,5 +1,5 @@
 #!/bin/bash
-# Created with package:mono_repo v6.6.1
+# Created with package:mono_repo v6.7.2
 
 # Support built in commands on windows out of the box.
 
@@ -66,6 +66,10 @@ for PKG in ${PKGS}; do
       analyze)
         echo 'dart analyze --fatal-infos .'
         dart analyze --fatal-infos . || EXIT_CODE=$?
+        ;;
+      command)
+        echo 'tool/run_tests_with_dotnet.sh'
+        tool/run_tests_with_dotnet.sh || EXIT_CODE=$?
         ;;
       format)
         echo 'dart format --output=none --set-exit-if-changed .'

@@ -100,5 +100,9 @@ void main(List<String> args) async {
 
 ArgParser _getParser() => ArgParser()
   ..addOption('port', abbr: 'p', defaultsTo: '8080', help: 'Port to listen on')
-  ..addOption('address',
-      abbr: 'a', defaultsTo: 'localhost', help: 'Address to listen on');
+  ..addOption(
+    'address',
+    abbr: 'a',
+    defaultsTo: 'localhost',
+    help: 'Address to listen on',
+  );

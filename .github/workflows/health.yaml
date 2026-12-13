@@ -1,0 +1,24 @@
+name: Health
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    branches: [ master ]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+jobs:
+  health:
+    uses: dart-lang/ecosystem/.github/workflows/health.yaml@1d2b5ff862c6b93cd86dd06eadac4c9f4d5d6c20 # main
+    with:
+      fail_on: "changelog,do-not-submit,publish"
+      warn_on: "license,coverage,breaking,leaking,unused-dependencies"
+      ignore_coverage: "**.g.dart"
+      ignore_license: "**.g.dart"
+      license_test_string: "// Copyright"
+      license: |
+        // Copyright (c) %YEAR%, the Dart project authors. Please see the AUTHORS file
+        // for details. All rights reserved. Use of this source code is governed by a
+        // BSD-style license that can be found in the LICENSE file.
+    permissions:
+      pull-requests: write

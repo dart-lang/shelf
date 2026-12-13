@@ -4,6 +4,8 @@
 
 import 'package:shelf/shelf.dart';
 
+import 'handler.dart';
+
 /// A single expectation for an HTTP request sent to a [ShelfTestHandler].
 class Expectation {
   /// The expected request method, or `null` if this allows any requests.
@@ -18,7 +20,5 @@ class Expectation {
   Expectation(this.method, this.path, this.handler);
 
   /// Creates an expectation that allows any method and path.
-  Expectation.anything(this.handler)
-      : method = null,
-        path = null;
+  Expectation.anything(this.handler) : method = null, path = null;
 }

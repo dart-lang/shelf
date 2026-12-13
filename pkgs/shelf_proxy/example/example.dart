@@ -35,12 +35,21 @@ Future<void> main(List<String> args) async {
   );
 
   print(
-      'Proxying for $targetAddress at http://${server.address.host}:${server.port}');
+    'Proxying for $targetAddress at http://${server.address.host}:${server.port}',
+  );
 }
 
 ArgParser _getParser() => ArgParser()
   ..addOption('port', abbr: 'p', defaultsTo: '8080', help: 'Port to listen on')
-  ..addOption('address',
-      abbr: 'a', defaultsTo: 'localhost', help: 'Address to listen on')
-  ..addOption('targetAddress',
-      abbr: 't', defaultsTo: 'https://dart.dev', help: 'Address proxying for');
+  ..addOption(
+    'address',
+    abbr: 'a',
+    defaultsTo: 'localhost',
+    help: 'Address to listen on',
+  )
+  ..addOption(
+    'targetAddress',
+    abbr: 't',
+    defaultsTo: 'https://dart.dev',
+    help: 'Address proxying for',
+  );

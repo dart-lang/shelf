@@ -15,8 +15,8 @@ void main(List<String> args) async {
   int port;
   try {
     final result = parser.parse(args);
-    address = result['address'] as String;
-    port = int.parse(result['port'] as String);
+    address = result.option('address')!;
+    port = int.parse(result.option('port')!);
   } on FormatException catch (e) {
     stderr
       ..writeln(e.message)
@@ -26,8 +26,9 @@ void main(List<String> args) async {
     exit(64);
   }
 
-  var handler =
-      const Pipeline().addMiddleware(logRequests()).addHandler(_echoRequest);
+  var handler = const Pipeline()
+      .addMiddleware(logRequests())
+      .addHandler(_echoRequest);
 
   var server = await shelf_io.serve(handler, address, port);
 
@@ -42,5 +43,9 @@ Response _echoRequest(Request request) =>
 
 ArgParser _getParser() => ArgParser()
   ..addOption('port', abbr: 'p', defaultsTo: '8080', help: 'Port to listen on')
-  ..addOption('address',
-      abbr: 'a', defaultsTo: 'localhost', help: 'Address to listen on');
+  ..addOption(
+    'address',
+    abbr: 'a',
+    defaultsTo: 'localhost',
+    help: 'Address to listen on',
+  );

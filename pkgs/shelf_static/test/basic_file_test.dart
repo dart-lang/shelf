@@ -35,7 +35,7 @@ void main() {
       d.file('test.txt', 'test txt content'),
       d.file('with space.txt', 'with space content'),
       d.file('header_bytes_test_image', base64Decode(pngBytesContent)),
-      d.file('header_bytes_test_webp', base64Decode(webpBytesContent))
+      d.file('header_bytes_test_webp', base64Decode(webpBytesContent)),
     ]).create();
   });
 
@@ -109,11 +109,14 @@ void main() {
       final modified = File(rootPath).statSync().modified.toUtc();
 
       final headers = {
-        HttpHeaders.ifModifiedSinceHeader: formatHttpDate(modified)
+        HttpHeaders.ifModifiedSinceHeader: formatHttpDate(modified),
       };
 
-      final response =
-          await makeRequest(handler, '/root.txt', headers: headers);
+      final response = await makeRequest(
+        handler,
+        '/root.txt',
+        headers: headers,
+      );
       expect(response.statusCode, HttpStatus.notModified);
       expect(response.contentLength, 0);
     });
@@ -125,12 +128,16 @@ void main() {
       final modified = File(rootPath).statSync().modified.toUtc();
 
       final headers = {
-        HttpHeaders.ifModifiedSinceHeader:
-            formatHttpDate(modified.subtract(const Duration(seconds: 1)))
+        HttpHeaders.ifModifiedSinceHeader: formatHttpDate(
+          modified.subtract(const Duration(seconds: 1)),
+        ),
       };
 
-      final response =
-          await makeRequest(handler, '/root.txt', headers: headers);
+      final response = await makeRequest(
+        handler,
+        '/root.txt',
+        headers: headers,
+      );
       expect(response.statusCode, HttpStatus.ok);
       expect(response.lastModified, atSameTimeToSecond(modified));
     });
@@ -142,14 +149,59 @@ void main() {
       final modified = File(rootPath).statSync().modified.toUtc();
 
       final headers = {
-        HttpHeaders.ifModifiedSinceHeader:
-            formatHttpDate(modified.add(const Duration(seconds: 1)))
+        HttpHeaders.ifModifiedSinceHeader: formatHttpDate(
+          modified.add(const Duration(seconds: 1)),
+        ),
       };
 
-      final response =
-          await makeRequest(handler, '/root.txt', headers: headers);
+      final response = await makeRequest(
+        handler,
+        '/root.txt',
+        headers: headers,
+      );
       expect(response.statusCode, HttpStatus.notModified);
       expect(response.contentLength, 0);
+    });
+
+    test('invalid date is ignored', () async {
+      final handler = createStaticHandler(d.sandbox);
+
+      final response = await makeRequest(
+        handler,
+        '/root.txt',
+        headers: {HttpHeaders.ifModifiedSinceHeader: 'not a date'},
+      );
+      expect(response.statusCode, HttpStatus.ok);
+      expect(await response.readAsString(), 'root txt');
+    });
+
+    test('same as last modified with sub-second precision', () async {
+      final handler = createStaticHandler(d.sandbox);
+
+      final rootPath = p.join(d.sandbox, 'root.txt');
+
+      // A modification time an HTTP date cannot express: sub-second precision
+      // is not part of `Last-Modified`, so it must not decide the comparison.
+      // Note: FileStat.modified only gained sub-second precision in Dart 3.13,
+      // so we cannot assert that `statSync().modified` retained sub-second
+      // precision on older SDKs (e.g., Dart 3.9.0).
+      await File(
+        rootPath,
+      ).setLastModified(DateTime.utc(2024, 1, 2, 3, 4, 5, 678, 901));
+
+      final response1 = await makeRequest(handler, '/root.txt');
+      final headers = {
+        HttpHeaders.ifModifiedSinceHeader:
+            response1.headers[HttpHeaders.lastModifiedHeader]!,
+      };
+
+      final response2 = await makeRequest(
+        handler,
+        '/root.txt',
+        headers: headers,
+      );
+      expect(response2.statusCode, HttpStatus.notModified);
+      expect(response2.contentLength, 0);
     });
 
     test('after file modification', () async {
@@ -169,15 +221,136 @@ void main() {
       File(rootPath).writeAsStringSync('updated root txt');
 
       final headers = {
-        HttpHeaders.ifModifiedSinceHeader:
-            formatHttpDate(originalModificationDate)
+        HttpHeaders.ifModifiedSinceHeader: formatHttpDate(
+          originalModificationDate,
+        ),
       };
 
-      final response2 =
-          await makeRequest(handler, '/root.txt', headers: headers);
+      final response2 = await makeRequest(
+        handler,
+        '/root.txt',
+        headers: headers,
+      );
       expect(response2.statusCode, HttpStatus.ok);
-      expect(response2.lastModified!.millisecondsSinceEpoch,
-          greaterThan(originalModificationDate.millisecondsSinceEpoch));
+      expect(
+        response2.lastModified!.millisecondsSinceEpoch,
+        greaterThan(originalModificationDate.millisecondsSinceEpoch),
+      );
+    });
+  });
+
+  group('if none match', () {
+    test('matching etag', () async {
+      final handler = createStaticHandler(d.sandbox);
+
+      final response1 = await makeRequest(handler, '/root.txt');
+      final etag = response1.headers[HttpHeaders.etagHeader];
+      expect(etag, isNotNull);
+
+      final headers = {HttpHeaders.ifNoneMatchHeader: etag!};
+
+      final response2 = await makeRequest(
+        handler,
+        '/root.txt',
+        headers: headers,
+      );
+      expect(response2.statusCode, HttpStatus.notModified);
+      expect(response2.contentLength, 0);
+    });
+
+    test('non-matching etag', () async {
+      final handler = createStaticHandler(d.sandbox);
+
+      final headers = {HttpHeaders.ifNoneMatchHeader: '"not-the-right-etag"'};
+
+      final response = await makeRequest(
+        handler,
+        '/root.txt',
+        headers: headers,
+      );
+      expect(response.statusCode, HttpStatus.ok);
+      expect(response.contentLength, 8);
+    });
+
+    test('matching etag with multiple options', () async {
+      final handler = createStaticHandler(d.sandbox);
+
+      final response1 = await makeRequest(handler, '/root.txt');
+      final etag = response1.headers[HttpHeaders.etagHeader];
+
+      final headers = {HttpHeaders.ifNoneMatchHeader: '"other-etag", $etag'};
+
+      final response2 = await makeRequest(
+        handler,
+        '/root.txt',
+        headers: headers,
+      );
+      expect(response2.statusCode, HttpStatus.notModified);
+    });
+
+    test('wildcard etag', () async {
+      final handler = createStaticHandler(d.sandbox);
+
+      final headers = {HttpHeaders.ifNoneMatchHeader: '*'};
+
+      final response = await makeRequest(
+        handler,
+        '/root.txt',
+        headers: headers,
+      );
+      expect(response.statusCode, HttpStatus.notModified);
+    });
+
+    test('custom etag generator', () async {
+      final handler = createStaticHandler(
+        d.sandbox,
+        generateETag: (file, stat) => 'custom',
+      );
+
+      final headers = {HttpHeaders.ifNoneMatchHeader: 'custom'};
+
+      final response = await makeRequest(
+        handler,
+        '/root.txt',
+        headers: headers,
+      );
+      expect(response.statusCode, HttpStatus.notModified);
+      expect(response.headers[HttpHeaders.etagHeader], 'custom');
+    });
+
+    test('disable etag', () async {
+      final handler = createStaticHandler(
+        d.sandbox,
+        generateETag: (file, stat) => null,
+      );
+
+      final response = await makeRequest(handler, '/root.txt');
+      expect(response.headers.keys, isNot(contains(HttpHeaders.etagHeader)));
+    });
+  });
+
+  group('cache control', () {
+    test('maxAge adds header', () async {
+      final handler = createStaticHandler(
+        d.sandbox,
+        maxAge: const Duration(seconds: 3600),
+      );
+
+      final response = await makeRequest(handler, '/root.txt');
+      expect(
+        response.headers[HttpHeaders.cacheControlHeader],
+        'public, max-age=3600',
+      );
+    });
+
+    test('no maxAge means no header', () async {
+      final handler = createStaticHandler(d.sandbox);
+
+      final response = await makeRequest(handler, '/root.txt');
+      expect(
+        response.headers.keys,
+        isNot(contains(HttpHeaders.cacheControlHeader)),
+      );
     });
   });
 
@@ -204,11 +377,15 @@ void main() {
     });
 
     test('header_bytes_test_image should be image/png', () async {
-      final handler =
-          createStaticHandler(d.sandbox, useHeaderBytesForContentType: true);
+      final handler = createStaticHandler(
+        d.sandbox,
+        useHeaderBytesForContentType: true,
+      );
 
-      final response =
-          await makeRequest(handler, '/files/header_bytes_test_image');
+      final response = await makeRequest(
+        handler,
+        '/files/header_bytes_test_image',
+      );
       expect(response.mimeType, 'image/png');
     });
 
@@ -217,19 +394,24 @@ void main() {
         ..addMagicNumber(
           <int>[
             0x52, 0x49, 0x46, 0x46, 0x00, 0x00, //
-            0x00, 0x00, 0x57, 0x45, 0x42, 0x50
+            0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
           ],
           'image/webp',
           mask: <int>[
             0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, //
-            0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF
+            0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF,
           ],
         );
-      final handler = createStaticHandler(d.sandbox,
-          useHeaderBytesForContentType: true, contentTypeResolver: resolver);
+      final handler = createStaticHandler(
+        d.sandbox,
+        useHeaderBytesForContentType: true,
+        contentTypeResolver: resolver,
+      );
 
-      final response =
-          await makeRequest(handler, '/files/header_bytes_test_webp');
+      final response = await makeRequest(
+        handler,
+        '/files/header_bytes_test_webp',
+      );
       expect(response.mimeType, 'image/webp');
     });
   });

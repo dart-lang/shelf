@@ -14,6 +14,7 @@
 
 import 'dart:async';
 
+import 'package:meta/meta.dart';
 import 'package:shelf/shelf.dart';
 
 /// Check if the [regexp] is non-capturing.
@@ -26,7 +27,11 @@ bool _isNoCapture(String regexp) {
 /// Entry in the router.
 ///
 /// This class implements the logic for matching the path pattern.
-class RouterEntry {
+@internal
+final class RouterEntry {
+  /// Internal index used by Trie to maintain routing priority.
+  final int trieIndex;
+
   /// Pattern for parsing the route pattern
   static final RegExp _parser = RegExp(r'([^<]*)(?:<([^>|]+)(?:\|([^>]*))?>)?');
 
@@ -45,20 +50,31 @@ class RouterEntry {
   /// List of parameter names in the route pattern.
   List<String> get params => _params.toList(); // exposed for using generator.
 
-  RouterEntry._(this.verb, this.route, this._handler, this._middleware,
-      this._routePattern, this._params);
+  RouterEntry._(
+    this.verb,
+    this.route,
+    this._handler,
+    this._middleware,
+    this._routePattern,
+    this._params,
+    this.trieIndex,
+  );
 
   factory RouterEntry(
     String verb,
     String route,
     Function handler, {
     Middleware? middleware,
+    int trieIndex = 0,
   }) {
     middleware = middleware ?? ((Handler fn) => fn);
 
     if (!route.startsWith('/')) {
       throw ArgumentError.value(
-          route, 'route', 'expected route to start with a slash');
+        route,
+        'route',
+        'expected route to start with a slash',
+      );
     }
 
     final params = <String>[];
@@ -69,7 +85,10 @@ class RouterEntry {
         params.add(m[2]!);
         if (m[3] != null && !_isNoCapture(m[3]!)) {
           throw ArgumentError.value(
-              route, 'route', 'expression for "${m[2]}" is capturing');
+            route,
+            'route',
+            'expression for "${m[2]}" is capturing',
+          );
         }
         pattern += '(${m[3] ?? r'[^/]+'})';
       }
@@ -77,12 +96,25 @@ class RouterEntry {
     final routePattern = RegExp('^$pattern\$');
 
     return RouterEntry._(
-        verb, route, handler, middleware, routePattern, params);
+      verb,
+      route,
+      handler,
+      middleware,
+      routePattern,
+      params,
+      trieIndex,
+    );
   }
 
   /// Returns a map from parameter name to value, if the path matches the
   /// route pattern. Otherwise returns null.
   Map<String, String>? match(String path) {
+    // A route with no parameters compiles to `^` + escaped literal + `$`, which
+    // matches exactly one string: the route itself. Comparing directly skips a
+    // regex execution on every request to a static route.
+    if (_params.isEmpty) {
+      return path == route ? const <String, String>{} : null;
+    }
     // Check if path matches the route pattern
     var m = _routePattern.firstMatch(path);
     if (m == null) {
@@ -107,9 +139,10 @@ class RouterEntry {
         return await _handler(request) as Response;
       }
       return await Function.apply(_handler, [
-        request,
-        ..._params.map((n) => params[n]),
-      ]) as Response;
+            request,
+            ..._params.map((n) => params[n]),
+          ])
+          as Response;
     })(request);
   }
 }
