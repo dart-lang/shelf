@@ -114,6 +114,29 @@ void main() {
       },
     );
 
+    test('preserves date headers in response', () async {
+      await createProxy((request) {
+        return shelf.Response.ok(
+          ':)',
+          headers: {
+            'date': 'Thu, 03 Dec 2026 19:08:49 GMT',
+            'expires': 'Fri, 04 Dec 2026 19:08:49 GMT',
+            'last-modified': 'Wed, 02 Dec 2026 10:00:00 GMT',
+          },
+        );
+      });
+
+      final client = HttpClient();
+      final request = await client.getUrl(proxyUri);
+      final response = await request.close();
+
+      expect(response.headers['date'], ['Thu, 03 Dec 2026 19:08:49 GMT']);
+      expect(response.headers['expires'], ['Fri, 04 Dec 2026 19:08:49 GMT']);
+      expect(response.headers['last-modified'], [
+        'Wed, 02 Dec 2026 10:00:00 GMT',
+      ]);
+    });
+
     test('forwards response body', () async {
       await createProxy((request) => shelf.Response.ok('hello, client'));
 
