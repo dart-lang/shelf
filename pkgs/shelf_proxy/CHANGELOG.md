@@ -1,5 +1,7 @@
 ## 1.0.6-wip
 
+* Forward response headers whose values contain a comma, such as `Date` and
+  `Expires`, unchanged instead of splitting them.
 * Require Dart `^3.9.0`.
 
 ## 1.0.5
