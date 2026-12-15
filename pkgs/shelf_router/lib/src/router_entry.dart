@@ -24,34 +24,22 @@ bool _isNoCapture(String regexp) {
   return RegExp('^(?:$regexp)|.*\$').firstMatch('')!.groupCount == 0;
 }
 
-/// A single slash-free route segment containing only literal text and default
-/// (`[^/]+`) parameters.
+/// A single slash-free route segment containing only literal text and
+/// non-regex parameters.
 ///
 /// For example:
-/// `<name>.<ext>` =>
-/// `_SegmentPattern._(['', '.', ''], 3, [0, 1, 3])`
-///
-/// `lib<name>.so` =>
-/// `_SegmentPattern._(['lib', '.so'], 7, [0, 4])`
+/// `'lib<name>.so'` => `_SegmentPattern(['lib', '.so'])` (`minLength == 7`)
+/// `'<name>.<ext>'` => `_SegmentPattern(['', '.', ''])` (`minLength == 3`)
 final class _SegmentPattern {
   /// Literal pieces separating parameters; length is `paramCount + 1`.
   final List<String> literals;
   final int minLength;
 
-  /// Minimum code-unit index in the segment where `literals[i]` may begin.
-  final List<int> minLiteralOffsets;
-
-  _SegmentPattern._(this.literals, this.minLength, this.minLiteralOffsets);
-
-  factory _SegmentPattern(List<String> literals) {
-    final minLiteralOffsets = List<int>.filled(literals.length, 0);
-    var offset = 0;
-    for (var i = 0; i < literals.length; i++) {
-      minLiteralOffsets[i] = offset;
-      offset += literals[i].length + 1;
-    }
-    return _SegmentPattern._(literals, offset - 1, minLiteralOffsets);
-  }
+  _SegmentPattern(this.literals)
+    : minLength = literals.fold(
+        literals.length - 1,
+        (sum, literal) => sum + literal.length,
+      );
 
   int get paramCount => literals.length - 1;
 
@@ -68,12 +56,12 @@ final class _SegmentPattern {
     if (!segment.startsWith(prefix)) return null;
     final suffix = literals.last;
     if (!segment.endsWith(suffix)) return null;
+    final minStart = prefix.length + 1;
     var cursor = segment.length - suffix.length;
     final captures = List<String>.filled(paramCount, '');
     for (var i = paramCount - 1; i >= 1; i--) {
       final separator = literals[i];
       final maxStart = cursor - 1 - separator.length;
-      final minStart = minLiteralOffsets[i];
       if (maxStart < minStart) return null;
       final position = separator.isEmpty
           ? maxStart
