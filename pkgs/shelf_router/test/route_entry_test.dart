@@ -171,6 +171,19 @@ void main() {
   );
 
   testPattern(
+    '/lib/lib<name>-<major>.<minor>.so',
+    match: {
+      '/lib/liba-1.2.so': {'name': 'a', 'major': '1', 'minor': '2'},
+      '/lib/libfoo-bar-1.2.3.so': {
+        'name': 'foo-bar',
+        'major': '1.2',
+        'minor': '3',
+      },
+    },
+    notMatch: ['/lib/lib-1.2.so', '/lib/liba-.2.so', '/lib/liba-1..so'],
+  );
+
+  testPattern(
     '/test/<a>--<b>',
     match: {
       '/test/a--b': {'a': 'a', 'b': 'b'},

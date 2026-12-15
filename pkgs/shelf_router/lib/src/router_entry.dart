@@ -26,32 +26,36 @@ bool _isNoCapture(String regexp) {
 
 /// A single slash-free route segment containing only literal text and default
 /// (`[^/]+`) parameters.
+///
+/// For example:
+/// `<name>.<ext>` =>
+/// `_SegmentPattern._(['', '.', ''], 3, [0, 1])`
+///
+/// `lib<name>.so` =>
+/// `_SegmentPattern._(['lib', '.so'], 7, [])`
 final class _SegmentPattern {
   /// Literal pieces separating parameters; length is `paramCount + 1`.
   final List<String> literals;
   final int minLength;
 
-  /// Minimum code-unit offset from the end of `literals.first` where each
-  /// internal separator `literals[i]` (for `i >= 1`) may begin.
+  /// Minimum code-unit index in the segment where each literal `literals[i]`
+  /// (for `i >= 1`) may begin.
   final List<int> minSeparatorOffsets;
 
   _SegmentPattern._(this.literals, this.minLength, this.minSeparatorOffsets);
 
   factory _SegmentPattern(List<String> literals) {
     final paramCount = literals.length - 1;
-    var minLength = paramCount + literals.first.length;
     if (paramCount == 0) {
-      return _SegmentPattern._(literals, minLength, const []);
+      return _SegmentPattern._(literals, literals.first.length, const []);
     }
     final minSeparatorOffsets = paramCount >= 2
         ? List<int>.filled(paramCount, 0)
         : const <int>[];
-    var offset = 1;
+    var minLength = literals.first.length + 1;
     for (var i = 1; i < paramCount; i++) {
-      minSeparatorOffsets[i] = offset;
-      final separatorLength = literals[i].length;
-      minLength += separatorLength;
-      offset += separatorLength + 1;
+      minSeparatorOffsets[i] = minLength;
+      minLength += literals[i].length + 1;
     }
     minLength += literals.last.length;
     return _SegmentPattern._(literals, minLength, minSeparatorOffsets);
@@ -72,13 +76,12 @@ final class _SegmentPattern {
     if (!segment.startsWith(prefix)) return null;
     final suffix = literals.last;
     if (!segment.endsWith(suffix)) return null;
-    final contentStart = prefix.length;
     var cursor = segment.length - suffix.length;
     final captures = List<String>.filled(paramCount, '');
     for (var i = paramCount - 1; i >= 1; i--) {
       final separator = literals[i];
       final maxStart = cursor - 1 - separator.length;
-      final minStart = contentStart + minSeparatorOffsets[i];
+      final minStart = minSeparatorOffsets[i];
       if (maxStart < minStart) return null;
       final position = separator.isEmpty
           ? maxStart
@@ -87,7 +90,7 @@ final class _SegmentPattern {
       captures[i] = segment.substring(position + separator.length, cursor);
       cursor = position;
     }
-    captures[0] = segment.substring(contentStart, cursor);
+    captures[0] = segment.substring(prefix.length, cursor);
     return captures;
   }
 }
