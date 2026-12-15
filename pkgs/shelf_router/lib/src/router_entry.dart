@@ -29,36 +29,28 @@ bool _isNoCapture(String regexp) {
 ///
 /// For example:
 /// `<name>.<ext>` =>
-/// `_SegmentPattern._(['', '.', ''], 3, [0, 1])`
+/// `_SegmentPattern._(['', '.', ''], 3, [0, 1, 3])`
 ///
 /// `lib<name>.so` =>
-/// `_SegmentPattern._(['lib', '.so'], 7, [])`
+/// `_SegmentPattern._(['lib', '.so'], 7, [0, 4])`
 final class _SegmentPattern {
   /// Literal pieces separating parameters; length is `paramCount + 1`.
   final List<String> literals;
   final int minLength;
 
-  /// Minimum code-unit index in the segment where each literal `literals[i]`
-  /// (for `i >= 1`) may begin.
-  final List<int> minSeparatorOffsets;
+  /// Minimum code-unit index in the segment where `literals[i]` may begin.
+  final List<int> minLiteralOffsets;
 
-  _SegmentPattern._(this.literals, this.minLength, this.minSeparatorOffsets);
+  _SegmentPattern._(this.literals, this.minLength, this.minLiteralOffsets);
 
   factory _SegmentPattern(List<String> literals) {
-    final paramCount = literals.length - 1;
-    if (paramCount == 0) {
-      return _SegmentPattern._(literals, literals.first.length, const []);
+    final minLiteralOffsets = List<int>.filled(literals.length, 0);
+    var offset = 0;
+    for (var i = 0; i < literals.length; i++) {
+      minLiteralOffsets[i] = offset;
+      offset += literals[i].length + 1;
     }
-    final minSeparatorOffsets = paramCount >= 2
-        ? List<int>.filled(paramCount, 0)
-        : const <int>[];
-    var minLength = literals.first.length + 1;
-    for (var i = 1; i < paramCount; i++) {
-      minSeparatorOffsets[i] = minLength;
-      minLength += literals[i].length + 1;
-    }
-    minLength += literals.last.length;
-    return _SegmentPattern._(literals, minLength, minSeparatorOffsets);
+    return _SegmentPattern._(literals, offset - 1, minLiteralOffsets);
   }
 
   int get paramCount => literals.length - 1;
@@ -81,7 +73,7 @@ final class _SegmentPattern {
     for (var i = paramCount - 1; i >= 1; i--) {
       final separator = literals[i];
       final maxStart = cursor - 1 - separator.length;
-      final minStart = minSeparatorOffsets[i];
+      final minStart = minLiteralOffsets[i];
       if (maxStart < minStart) return null;
       final position = separator.isEmpty
           ? maxStart
