@@ -1,3 +1,11 @@
+## 1.1.6-wip
+
+* Match default `<param>` segments without backtracking by searching literal
+  separators right to left with string operations, avoiding polynomial ReDoS
+  when a single segment contains multiple default parameters. Leading and
+  trailing default-only segments around custom `<param|REGEXP>` patterns use
+  the same matcher.
+
 ## 1.1.5
 
 * Match parameterless routes by string comparison instead of executing their
