@@ -18,10 +18,11 @@ import 'package:test/test.dart';
 void main() {
   void testPattern(
     String pattern, {
+    String? description,
     Map<String, Map<String, String>> match = const {},
     List<String> notMatch = const [],
   }) {
-    group('RouterEntry: "$pattern"', () {
+    group(description ?? 'RouterEntry: "$pattern"', () {
       final r = RouterEntry('GET', pattern, () => null);
       for (final e in match.entries) {
         test('Matches "${e.key}"', () {
@@ -186,15 +187,21 @@ void main() {
     notMatch: ['/files/aX(v1)+txt', '/files/av1txt'],
   );
 
-  test('duplicate parameter names keep last value', () {
-    final entry = RouterEntry('GET', '/<a>-<b>-<a>', () {});
-    expect(entry.match('/1-2-3'), {'a': '3', 'b': '2'});
-  });
+  testPattern(
+    '/<a>-<b>-<a>',
+    description: 'duplicate parameter names keep last value',
+    match: {
+      '/1-2-3': {'a': '3', 'b': '2'},
+    },
+  );
 
-  test('adjacent parameters split UTF-16 code units like RegExp', () {
-    final entry = RouterEntry('GET', '/<first><second>', () {});
-    expect(entry.match('/😀'), {'first': '\uD83D', 'second': '\uDE00'});
-  });
+  testPattern(
+    '/<first><second>',
+    description: 'adjacent parameters split UTF-16 code units like RegExp',
+    match: {
+      '/😀': {'first': '\uD83D', 'second': '\uDE00'},
+    },
+  );
 
   testPattern(
     r'/users/<id|\d+>/files/<name>.<ext>',
@@ -375,7 +382,7 @@ void main() {
     expect(entry.match('/${'a-' * 2000}aZ!/tail'), isNull);
   });
 
-    test('non-capture regex only', () {
+  test('non-capture regex only', () {
     expect(
       () => RouterEntry('GET', '/users/<user|([^]*)>/info', () {}),
       throwsA(
