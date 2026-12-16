@@ -73,39 +73,6 @@ void main() {
     ],
   );
 
-  test('non-capture regex only', () {
-    expect(
-      () => RouterEntry('GET', '/users/<user|([^]*)>/info', () {}),
-      throwsA(
-        isArgumentError.having(
-          (e) => e.message,
-          'message',
-          'expression for "user" is capturing',
-        ),
-      ),
-    );
-  });
-
-  test('non-capture regex only in mixed route', () {
-    expect(
-      () => RouterEntry('GET', '/files/<name>.<ext>/<user|([^]*)>', () {}),
-      throwsA(
-        isArgumentError.having(
-          (e) => e.message,
-          'message',
-          'expression for "user" is capturing',
-        ),
-      ),
-    );
-  });
-
-  test('invalid custom regex throws FormatException', () {
-    expect(
-      () => RouterEntry('GET', '/users/<id|[>', () {}),
-      throwsFormatException,
-    );
-  });
-
   testPattern(
     '/<name>',
     match: {
@@ -406,5 +373,38 @@ void main() {
   test('rejects long leading default segment before custom regex', () {
     final entry = RouterEntry('GET', '/<a>-<b>-<c>-<d>Z/<rest|.*>', () {});
     expect(entry.match('/${'a-' * 2000}aZ!/tail'), isNull);
+  });
+
+    test('non-capture regex only', () {
+    expect(
+      () => RouterEntry('GET', '/users/<user|([^]*)>/info', () {}),
+      throwsA(
+        isArgumentError.having(
+          (e) => e.message,
+          'message',
+          'expression for "user" is capturing',
+        ),
+      ),
+    );
+  });
+
+  test('non-capture regex only in mixed route', () {
+    expect(
+      () => RouterEntry('GET', '/files/<name>.<ext>/<user|([^]*)>', () {}),
+      throwsA(
+        isArgumentError.having(
+          (e) => e.message,
+          'message',
+          'expression for "user" is capturing',
+        ),
+      ),
+    );
+  });
+
+  test('invalid custom regex throws FormatException', () {
+    expect(
+      () => RouterEntry('GET', '/users/<id|[>', () {}),
+      throwsFormatException,
+    );
   });
 }
