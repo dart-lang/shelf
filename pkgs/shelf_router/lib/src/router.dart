@@ -111,6 +111,12 @@ Handler _removeBody(Handler handler) => (request) {
 /// If no route matches a request, a [Response.notFound] will be returned
 /// instead. The default matcher can be overridden with the `notFoundHandler`
 /// constructor parameter.
+///
+/// Custom `<paramName|REGEXP>` patterns are evaluated with [RegExp], including
+/// any default parameters in the same segment as a custom pattern or between
+/// two custom patterns in the same route. Avoid overlapping or nested
+/// quantifiers in custom patterns when routing untrusted paths; see [RegExp]
+/// for backtracking performance notes.
 @sealed
 class Router {
   final _routes = Trie();

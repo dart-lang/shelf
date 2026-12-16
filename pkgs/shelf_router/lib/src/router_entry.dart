@@ -24,9 +24,111 @@ bool _isNoCapture(String regexp) {
   return RegExp('^(?:$regexp)|.*\$').firstMatch('')!.groupCount == 0;
 }
 
+/// A single slash-free route segment containing only literal text and
+/// non-regex parameters.
+///
+/// For example:
+/// `'lib<name>.so'` => `_SegmentPattern(['lib', '.so'])` (`minLength == 7`)
+/// `'<name>.<ext>'` => `_SegmentPattern(['', '.', ''])` (`minLength == 3`)
+final class _SegmentPattern {
+  /// Literal pieces separating parameters; length is `paramCount + 1`.
+  final List<String> literals;
+  final int minLength;
+
+  _SegmentPattern(this.literals)
+    : minLength = literals.fold(
+        literals.length - 1,
+        (sum, literal) => sum + literal.length,
+      );
+
+  int get paramCount => literals.length - 1;
+
+  /// Matches [segment] and returns captured parameter values in order (an empty
+  /// list when [paramCount] is 0), or `null` on mismatch.
+  ///
+  /// Each parameter matches at least one character. Scans separators from right
+  /// to left, placing each at the rightmost valid index so earlier parameters
+  /// capture as much of [segment] as possible (left-to-right greedy capture).
+  ///
+  /// For example, `'foo<name>.<ext>'` =>
+  /// `_SegmentPattern(['foo', '.', '']).match('foobar.tar.gz')`:
+  ///
+  /// ```text
+  /// index:  0  1  2  3  4  5  6  7  8  9 10 11 12
+  /// char:   f  o  o  b  a  r  .  t  a  r  .  g  z  (length 13)
+  ///
+  /// 1. Setup:
+  ///    minLength = 6 (literals + 1 char for each parameter)
+  ///    prefix = 'foo'
+  ///    suffix = '',
+  ///    minStart = 'foo'.length + 1 = 4 (reserves 1 character for <name>)
+  ///    cursor = 13 - ''.length (suffix length) = 13
+  ///    captures = ['', '']
+  /// 2. Loop i = 1 (paramCount is 2):
+  ///    separator = literals[1] ('.')
+  ///    maxStart = cursor - 1 - '.'.length = 11
+  ///       (reserves 1 character for <ext> and '.')
+  ///    lastIndexOf('.', 11) = 10
+  ///    captures[1] = segment.substring(10 + '.'.length = 11, 13) = 'gz'
+  /// 3. Finish:
+  ///    captures[0] = segment.substring('foo'.length = 3, 10) = 'bar.tar';
+  /// ```
+  List<String>? match(String segment) {
+    if (segment.length < minLength) return null;
+    final prefix = literals.first;
+    if (paramCount == 0) return segment == prefix ? const [] : null;
+    if (!segment.startsWith(prefix)) return null;
+    final suffix = literals.last;
+    if (!segment.endsWith(suffix)) return null;
+    final minStart = prefix.length + 1;
+    var cursor = segment.length - suffix.length;
+    final captures = List<String>.filled(paramCount, '');
+    for (var i = paramCount - 1; i >= 1; i--) {
+      final separator = literals[i];
+      final maxStart = cursor - 1 - separator.length;
+      if (maxStart < minStart) return null;
+      final position = separator.isEmpty
+          ? maxStart
+          : segment.lastIndexOf(separator, maxStart);
+      if (position < minStart) return null;
+      captures[i] = segment.substring(position + separator.length, cursor);
+      cursor = position;
+    }
+    captures[0] = segment.substring(prefix.length, cursor);
+    return captures;
+  }
+}
+
 /// Entry in the router.
 ///
 /// This class implements the logic for matching the path pattern.
+///
+/// For example:
+///
+/// ```text
+/// '/hello' =>
+///   _leadingSegments = []
+///   _middlePattern = null
+///   _trailingSegments = []
+///
+/// '/files/<name>.<ext>' =>
+///   _leadingSegments = [
+///     _SegmentPattern(['files']),
+///     _SegmentPattern(['', '.', '']),
+///   ]
+///   _middlePattern = null
+///   _trailingSegments = []
+///
+/// r'/users/<id|\d+>/<name>.<ext>' =>
+///   _leadingSegments = [_SegmentPattern(['users'])]
+///   _middlePattern = RegExp(r'^(\d+)$')
+///   _trailingSegments = [_SegmentPattern(['', '.', ''])]
+///
+/// r'/users/<id|\d+>/posts/<postId|\d+>' =>
+///   _leadingSegments = [_SegmentPattern(['users'])]
+///   _middlePattern = RegExp(r'^(\d+)/posts/(\d+)$')
+///   _trailingSegments = []
+/// ```
 @internal
 final class RouterEntry {
   /// Internal index used by Trie to maintain routing priority.
@@ -39,10 +141,21 @@ final class RouterEntry {
   final Function _handler;
   final Middleware _middleware;
 
-  /// Expression that the request path must match.
+  /// Slash-separated segments containing only literals and default parameters.
   ///
-  /// This also captures any parameters in the route pattern.
-  final RegExp _routePattern;
+  /// When [_middlePattern] is `null`, these cover the entire route after its
+  /// leading slash. Otherwise these cover only the segments before the first
+  /// segment containing a custom `<name|REGEXP>` parameter.
+  final List<_SegmentPattern> _leadingSegments;
+
+  /// Pattern covering the first through last segment containing a custom
+  /// `<name|REGEXP>` parameter, or `null` when all parameters use the default
+  /// `[^/]+` expression.
+  final RegExp? _middlePattern;
+
+  /// Slash-separated default-only segments after the last segment containing a
+  /// custom `<name|REGEXP>` parameter.
+  final List<_SegmentPattern> _trailingSegments;
 
   /// Names for the parameters in the route pattern.
   final List<String> _params;
@@ -55,7 +168,9 @@ final class RouterEntry {
     this.route,
     this._handler,
     this._middleware,
-    this._routePattern,
+    this._leadingSegments,
+    this._middlePattern,
+    this._trailingSegments,
     this._params,
     this.trieIndex,
   );
@@ -78,29 +193,80 @@ final class RouterEntry {
     }
 
     final params = <String>[];
-    var pattern = '';
-    for (var m in _parser.allMatches(route)) {
-      pattern += RegExp.escape(m[1]!);
-      if (m[2] != null) {
-        params.add(m[2]!);
-        if (m[3] != null && !_isNoCapture(m[3]!)) {
+    final segmentLiterals = <List<String>>[];
+    final segmentPatterns = <String>[];
+    final segmentHasCustomRegex = <bool>[];
+
+    var currentLiterals = <String>[''];
+    final currentPattern = StringBuffer();
+    var currentHasCustomRegex = false;
+
+    void finishSegment() {
+      segmentLiterals.add(currentLiterals);
+      segmentPatterns.add(currentPattern.toString());
+      segmentHasCustomRegex.add(currentHasCustomRegex);
+      currentLiterals = <String>[''];
+      currentPattern.clear();
+      currentHasCustomRegex = false;
+    }
+
+    for (final match in _parser.allMatches(route)) {
+      final literalParts = match[1]!.split('/');
+      currentLiterals[currentLiterals.length - 1] += literalParts.first;
+      currentPattern.write(RegExp.escape(literalParts.first));
+      for (var i = 1; i < literalParts.length; i++) {
+        finishSegment();
+        currentLiterals[0] = literalParts[i];
+        currentPattern.write(RegExp.escape(literalParts[i]));
+      }
+
+      final name = match[2];
+      if (name == null) continue;
+      params.add(name);
+      final expression = match[3];
+      if (expression == null) {
+        currentLiterals.add('');
+        currentPattern.write(r'([^/]+)');
+      } else {
+        if (!_isNoCapture(expression)) {
           throw ArgumentError.value(
             route,
             'route',
-            'expression for "${m[2]}" is capturing',
+            'expression for "$name" is capturing',
           );
         }
-        pattern += '(${m[3] ?? r'[^/]+'})';
+        currentHasCustomRegex = true;
+        currentPattern.write('($expression)');
       }
     }
-    final routePattern = RegExp('^$pattern\$');
+    finishSegment();
 
+    // Index 0 is the empty piece before the leading slash.
+    final firstCustom = segmentHasCustomRegex.indexOf(true, 1);
+    var leadingEnd = params.isEmpty ? 1 : segmentLiterals.length;
+    var trailingStart = segmentLiterals.length;
+    RegExp? middlePattern;
+    if (firstCustom != -1) {
+      leadingEnd = firstCustom;
+      trailingStart = segmentHasCustomRegex.lastIndexOf(true) + 1;
+      middlePattern = RegExp(
+        '^${segmentPatterns.sublist(firstCustom, trailingStart).join('/')}\$',
+      );
+    }
     return RouterEntry._(
       verb,
       route,
       handler,
       middleware,
-      routePattern,
+      [
+        for (var i = 1; i < leadingEnd; i++)
+          _SegmentPattern(segmentLiterals[i]),
+      ],
+      middlePattern,
+      [
+        for (var i = trailingStart; i < segmentLiterals.length; i++)
+          _SegmentPattern(segmentLiterals[i]),
+      ],
       params,
       trieIndex,
     );
@@ -110,21 +276,56 @@ final class RouterEntry {
   /// route pattern. Otherwise returns null.
   Map<String, String>? match(String path) {
     // A route with no parameters compiles to `^` + escaped literal + `$`, which
-    // matches exactly one string: the route itself. Comparing directly skips a
-    // regex execution on every request to a static route.
+    // matches exactly one string: the route itself. Comparing directly skips
+    // segment matching on every request to a static route.
     if (_params.isEmpty) {
       return path == route ? const <String, String>{} : null;
     }
-    // Check if path matches the route pattern
-    var m = _routePattern.firstMatch(path);
-    if (m == null) {
-      return null;
+    if (!path.startsWith('/')) return null;
+
+    final values = <String>[];
+    final middlePattern = _middlePattern;
+    var middleStart = 1;
+    for (var i = 0; i < _leadingSegments.length; i++) {
+      final slash = path.indexOf('/', middleStart);
+      final isLast = middlePattern == null && i == _leadingSegments.length - 1;
+      if (isLast ? slash != -1 : slash == -1) return null;
+      final end = isLast ? path.length : slash;
+      final captures = _leadingSegments[i].match(
+        path.substring(middleStart, end),
+      );
+      if (captures == null) return null;
+      values.addAll(captures);
+      middleStart = end + 1;
     }
-    // Construct map from parameter name to matched value
-    var params = <String, String>{};
+    if (middlePattern != null) {
+      var middleEnd = path.length;
+      final trailingCaptures = <List<String>>[];
+      for (var i = _trailingSegments.length - 1; i >= 0; i--) {
+        final slash = path.lastIndexOf('/', middleEnd - 1);
+        if (slash < middleStart) return null;
+        final captures = _trailingSegments[i].match(
+          path.substring(slash + 1, middleEnd),
+        );
+        if (captures == null) return null;
+        trailingCaptures.add(captures);
+        middleEnd = slash;
+      }
+      final middleMatch = middlePattern.firstMatch(
+        path.substring(middleStart, middleEnd),
+      );
+      if (middleMatch == null) return null;
+      for (var i = 1; i <= middleMatch.groupCount; i++) {
+        values.add(middleMatch[i]!);
+      }
+      for (final captures in trailingCaptures.reversed) {
+        values.addAll(captures);
+      }
+    }
+
+    final params = <String, String>{};
     for (var i = 0; i < _params.length; i++) {
-      // first group is always the full match, we ignore this group.
-      params[_params[i]] = m[i + 1]!;
+      params[_params[i]] = values[i];
     }
     return params;
   }
