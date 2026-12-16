@@ -241,55 +241,30 @@ final class RouterEntry {
     }
     finishSegment();
 
-    if (params.isEmpty) {
-      return RouterEntry._(
-        verb,
-        route,
-        handler,
-        middleware,
-        const [],
-        null,
-        const [],
-        const [],
-        trieIndex,
-      );
-    }
-
     // Index 0 is the empty piece before the leading slash.
     final firstCustom = segmentHasCustomRegex.indexOf(true, 1);
-    if (firstCustom == -1) {
-      return RouterEntry._(
-        verb,
-        route,
-        handler,
-        middleware,
-        [
-          for (var i = 1; i < segmentLiterals.length; i++)
-            _SegmentPattern(segmentLiterals[i]),
-        ],
-        null,
-        const [],
-        params,
-        trieIndex,
+    var leadingEnd = params.isEmpty ? 1 : segmentLiterals.length;
+    var trailingStart = segmentLiterals.length;
+    RegExp? middlePattern;
+    if (firstCustom != -1) {
+      leadingEnd = firstCustom;
+      trailingStart = segmentHasCustomRegex.lastIndexOf(true) + 1;
+      middlePattern = RegExp(
+        '^${segmentPatterns.sublist(firstCustom, trailingStart).join('/')}\$',
       );
     }
-
-    final lastCustom = segmentHasCustomRegex.lastIndexOf(true);
-    final middlePattern = RegExp(
-      '^${segmentPatterns.sublist(firstCustom, lastCustom + 1).join('/')}\$',
-    );
     return RouterEntry._(
       verb,
       route,
       handler,
       middleware,
       [
-        for (var i = 1; i < firstCustom; i++)
+        for (var i = 1; i < leadingEnd; i++)
           _SegmentPattern(segmentLiterals[i]),
       ],
       middlePattern,
       [
-        for (var i = lastCustom + 1; i < segmentLiterals.length; i++)
+        for (var i = trailingStart; i < segmentLiterals.length; i++)
           _SegmentPattern(segmentLiterals[i]),
       ],
       params,
@@ -310,28 +285,20 @@ final class RouterEntry {
 
     final values = <String>[];
     final middlePattern = _middlePattern;
-    if (middlePattern == null) {
-      var start = 1;
-      for (var i = 0; i < _leadingSegments.length; i++) {
-        final slash = path.indexOf('/', start);
-        final isLast = i == _leadingSegments.length - 1;
-        if (isLast ? slash != -1 : slash == -1) return null;
-        final end = isLast ? path.length : slash;
-        final captures = _leadingSegments[i].match(path.substring(start, end));
-        if (captures == null) return null;
-        values.addAll(captures);
-        start = end + 1;
-      }
-    } else {
-      var middleStart = 1;
-      for (final segment in _leadingSegments) {
-        final slash = path.indexOf('/', middleStart);
-        if (slash == -1) return null;
-        final captures = segment.match(path.substring(middleStart, slash));
-        if (captures == null) return null;
-        values.addAll(captures);
-        middleStart = slash + 1;
-      }
+    var middleStart = 1;
+    for (var i = 0; i < _leadingSegments.length; i++) {
+      final slash = path.indexOf('/', middleStart);
+      final isLast = middlePattern == null && i == _leadingSegments.length - 1;
+      if (isLast ? slash != -1 : slash == -1) return null;
+      final end = isLast ? path.length : slash;
+      final captures = _leadingSegments[i].match(
+        path.substring(middleStart, end),
+      );
+      if (captures == null) return null;
+      values.addAll(captures);
+      middleStart = end + 1;
+    }
+    if (middlePattern != null) {
       var middleEnd = path.length;
       final trailingCaptures = <List<String>>[];
       for (var i = _trailingSegments.length - 1; i >= 0; i--) {
