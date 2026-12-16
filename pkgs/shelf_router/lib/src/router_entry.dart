@@ -43,12 +43,36 @@ final class _SegmentPattern {
 
   int get paramCount => literals.length - 1;
 
-  /// Matches [segment] with the same leftmost-greedy semantics as
-  /// `^L0([^/]+)L1...Lk$`, returning captured values in order or `null`.
+  /// Matches [segment] and returns captured parameter values in order (an empty
+  /// list when [paramCount] is 0), or `null` on mismatch.
   ///
-  /// Scanning internal separators right to left maximizes every capture in a
-  /// single pass without backtracking, because each `[^/]+` accepts every code
-  /// unit in the slash-free segment.
+  /// Each parameter matches at least one character. Scans separators from right
+  /// to left, placing each at the rightmost valid index so earlier parameters
+  /// capture as much of [segment] as possible (left-to-right greedy capture).
+  ///
+  /// For example, `'foo<name>.<ext>'` =>
+  /// `_SegmentPattern(['foo', '.', '']).match('foobar.tar.gz')`:
+  ///
+  /// ```text
+  /// index:  0  1  2  3  4  5  6  7  8  9 10 11 12
+  /// char:   f  o  o  b  a  r  .  t  a  r  .  g  z  (length 13)
+  ///
+  /// 1. Setup:
+  ///    minLength = 6 (literals + 1 char for each parameter)
+  ///    prefix = 'foo'
+  ///    suffix = '',
+  ///    minStart = 'foo'.length + 1 = 4 (reserves 1 character for <name>)
+  ///    cursor = 13 - ''.length (suffix length) = 13
+  ///    captures = ['', '']
+  /// 2. Loop i = 1 (paramCount is 2):
+  ///    separator = literals[1] ('.')
+  ///    maxStart = cursor - 1 - '.'.length = 11
+  ///       (reserves 1 character for <ext> and '.')
+  ///    lastIndexOf('.', 11) = 10
+  ///    captures[1] = segment.substring(10 + '.'.length = 11, 13) = 'gz'
+  /// 3. Finish:
+  ///    captures[0] = segment.substring('foo'.length = 3, 10) = 'bar.tar';
+  /// ```
   List<String>? match(String segment) {
     if (segment.length < minLength) return null;
     final prefix = literals.first;
@@ -78,6 +102,33 @@ final class _SegmentPattern {
 /// Entry in the router.
 ///
 /// This class implements the logic for matching the path pattern.
+///
+/// For example:
+///
+/// ```text
+/// '/hello' =>
+///   _leadingSegments = []
+///   _middlePattern = null
+///   _trailingSegments = []
+///
+/// '/files/<name>.<ext>' =>
+///   _leadingSegments = [
+///     _SegmentPattern(['files']),
+///     _SegmentPattern(['', '.', '']),
+///   ]
+///   _middlePattern = null
+///   _trailingSegments = []
+///
+/// r'/users/<id|\d+>/<name>.<ext>' =>
+///   _leadingSegments = [_SegmentPattern(['users'])]
+///   _middlePattern = RegExp(r'^(\d+)$')
+///   _trailingSegments = [_SegmentPattern(['', '.', ''])]
+///
+/// r'/users/<id|\d+>/posts/<postId|\d+>' =>
+///   _leadingSegments = [_SegmentPattern(['users'])]
+///   _middlePattern = RegExp(r'^(\d+)/posts/(\d+)$')
+///   _trailingSegments = []
+/// ```
 @internal
 final class RouterEntry {
   /// Internal index used by Trie to maintain routing priority.
