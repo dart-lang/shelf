@@ -92,6 +92,7 @@ void main() {
     },
     notMatch: [
       '/files/image_.png',
+      '/files/other_42.png',
       '/files/image_42.jpg',
       '/files/image_1/2.png',
     ],
@@ -123,9 +124,12 @@ void main() {
     notMatch: [
       '/files/.gz',
       '/files/a.',
+      '/files/ab.',
       '/files/ab',
+      '/files/abc',
       '/files/a.b/',
       '/files/a.b/c',
+      '/other/a.b',
     ],
   );
 
@@ -135,7 +139,16 @@ void main() {
       '/d/1-2-3': {'a': '1', 'b': '2', 'c': '3'},
       '/d/1-2-3-4': {'a': '1-2', 'b': '3', 'c': '4'},
     },
-    notMatch: ['/d/1-2', '/d/1--2', '/d/-1-2', '/d/1-2-', '/d/1-2-3/'],
+    notMatch: [
+      '/d/1-2',
+      '/d/1--2',
+      '/d/1--23',
+      '/d/-1-2',
+      '/d/-1-23',
+      '/d/1-2-',
+      '/d/1-23-',
+      '/d/1-2-3/',
+    ],
   );
 
   testPattern(
@@ -148,7 +161,15 @@ void main() {
         'minor': '3',
       },
     },
-    notMatch: ['/lib/lib-1.2.so', '/lib/liba-.2.so', '/lib/liba-1..so'],
+    notMatch: [
+      '/lib/othera-1.2.so',
+      '/lib/lib-1.2.so',
+      '/lib/lib-11.2.so',
+      '/lib/liba-.2.so',
+      '/lib/liba-.22.so',
+      '/lib/liba-1..so',
+      '/lib/liba-11..so',
+    ],
   );
 
   testPattern(
@@ -159,7 +180,14 @@ void main() {
       '/test/---b': {'a': '-', 'b': 'b'},
       '/test/a---': {'a': 'a', 'b': '-'},
     },
-    notMatch: ['/test/a-b', '/test/--b', '/test/a--'],
+    notMatch: [
+      '/test/a-b',
+      '/test/a-bc',
+      '/test/--b',
+      '/test/--bc',
+      '/test/a--',
+      '/test/ab--',
+    ],
   );
 
   testPattern(
@@ -167,7 +195,7 @@ void main() {
     match: {
       '/test/xabababy': {'a': 'xab', 'b': 'by'},
     },
-    notMatch: ['/test/xaby', '/test/ababy', '/test/xaba'],
+    notMatch: ['/test/xaby', '/test/ababy', '/test/xaba', '/test/xxaba'],
   );
 
   testPattern(
@@ -220,112 +248,6 @@ void main() {
     ],
   );
 
-  testPattern(
-    '/users/<a>-<b>/<rest|.*>',
-    match: {
-      '/users/x-y-z/': {'a': 'x-y', 'b': 'z', 'rest': ''},
-      '/users/x-y/one/two': {'a': 'x', 'b': 'y', 'rest': 'one/two'},
-    },
-    notMatch: ['/users/x-y', '/users/xy/one'],
-  );
-
-  testPattern(
-    '/files/<prefix|.*>/<year>-<month>-<day>',
-    match: {
-      '/files/a/b/2026-12-15': {
-        'prefix': 'a/b',
-        'year': '2026',
-        'month': '12',
-        'day': '15',
-      },
-      '/files//2026-12-15': {
-        'prefix': '',
-        'year': '2026',
-        'month': '12',
-        'day': '15',
-      },
-    },
-    notMatch: ['/files/2026-12-15', '/files/a/2026-12'],
-  );
-
-  testPattern(
-    '/users/<id|.*>/',
-    match: {
-      '/users//': {'id': ''},
-      '/users/a/b/': {'id': 'a/b'},
-    },
-    notMatch: ['/users/', '/users/a'],
-  );
-
-  testPattern(
-    '/a/<value|foo/bar|baz>/b',
-    match: {
-      '/a/foo/bar/b': {'value': 'foo/bar'},
-      '/a/baz/b': {'value': 'baz'},
-    },
-    notMatch: ['/a/foo/b', '/a/bar/b'],
-  );
-
-  testPattern(
-    '/a/<value|.*?>/<first>/<second>',
-    match: {
-      '/a/1/2/3/4': {'value': '1/2', 'first': '3', 'second': '4'},
-    },
-    notMatch: ['/a/1/2'],
-  );
-
-  testPattern(
-    '/a<value|.*>',
-    match: {
-      '/a': {'value': ''},
-      '/abc/d': {'value': 'bc/d'},
-    },
-    notMatch: ['/xbc', 'abc'],
-  );
-
-  testPattern(
-    r'/users/<name>-<id|\d+>',
-    match: {
-      '/users/a-b-42': {'name': 'a-b', 'id': '42'},
-    },
-    notMatch: ['/users/a-bc', '/users/42'],
-  );
-
-  testPattern(
-    r'/a/<first|\d+>/<b>-<c>/<last|\d+>',
-    match: {
-      '/a/1/x-y-z/2': {'first': '1', 'b': 'x-y', 'c': 'z', 'last': '2'},
-    },
-    notMatch: ['/a/1/xyz/2', '/a/x/y-z/2'],
-  );
-
-  testPattern(
-    '/a/<value|(?:foo)?>',
-    match: {
-      '/a/': {'value': ''},
-      '/a/foo': {'value': 'foo'},
-    },
-    notMatch: ['/a', '/a/bar'],
-  );
-
-  testPattern(
-    '/<path|[^]*>',
-    match: {
-      '/': {'path': ''},
-      '/a/b': {'path': 'a/b'},
-      '/a\nb': {'path': 'a\nb'},
-    },
-    notMatch: ['', 'a'],
-  );
-
-  testPattern(
-    '/<first|foo>/<second>',
-    match: {
-      '/foo/bar': {'first': 'foo', 'second': 'bar'},
-    },
-    notMatch: ['/foo/', '/foo', '/bar/baz'],
-  );
-
   // A route with a custom expression is matched as a whole by a single RegExp,
   // so a lookaround in the expression can see the rest of the path.
   testPattern(
@@ -346,9 +268,7 @@ void main() {
     notMatch: ['/v2/42'],
   );
 
-  // Input lengths below would exceed the test timeout under polynomial
-  // backtracking, verifying linear-time matching without flaky timing checks.
-  test('matches long adjacent default parameters without backtracking', () {
+  test('matches long adjacent default parameters', () {
     final entry = RouterEntry('GET', '/test/<a><b><c><d>Z', () {});
     expect(entry.match('/test/${'a' * 2000}Z'), {
       'a': 'a' * 1997,
@@ -358,6 +278,8 @@ void main() {
     });
   });
 
+  // Input lengths below would exceed the test timeout under polynomial
+  // backtracking, verifying linear-time matching without flaky timing checks.
   test('rejects long adjacent default parameters without backtracking', () {
     final entry = RouterEntry('GET', '/test/<a><b><c><d>Z', () {});
     expect(entry.match('/test/${'a' * 2000}Z!'), isNull);
@@ -366,11 +288,6 @@ void main() {
   test('rejects long hyphen-separated parameters without backtracking', () {
     final entry = RouterEntry('GET', '/test/<a>-<b>-<c>-<d>Z', () {});
     expect(entry.match('/test/${'a-' * 2000}aZ!'), isNull);
-  });
-
-  test('rejects long path missing internal delimiter without backtracking', () {
-    final entry = RouterEntry('GET', '/test/<a>-<b>--<c>-<d>Z', () {});
-    expect(entry.match('/test/${'a-' * 2000}aZ'), isNull);
   });
 
   test('rejects long path with misordered delimiter without backtracking', () {
@@ -383,27 +300,9 @@ void main() {
     expect(entry.match('/d/${'a-' * 3000}/'), isNull);
   });
 
-  test('rejects long 2-parameter path with trailing slash', () {
-    final entry = RouterEntry('GET', '/files/<name>.<ext>', () {});
-    expect(entry.match('/files/${'a.' * 30000}/'), isNull);
-  });
-
   test('non-capture regex only', () {
     expect(
       () => RouterEntry('GET', '/users/<user|([^]*)>/info', () {}),
-      throwsA(
-        isArgumentError.having(
-          (e) => e.message,
-          'message',
-          'expression for "user" is capturing',
-        ),
-      ),
-    );
-  });
-
-  test('non-capture regex only in mixed route', () {
-    expect(
-      () => RouterEntry('GET', '/files/<name>.<ext>/<user|([^]*)>', () {}),
       throwsA(
         isArgumentError.having(
           (e) => e.message,

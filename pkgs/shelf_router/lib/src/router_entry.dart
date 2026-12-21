@@ -28,13 +28,13 @@ bool _isNoCapture(String regexp) {
 /// non-regex parameters.
 ///
 /// For example:
-/// `'lib<name>.so'` => `_SegmentPattern(['lib', '.so'])` (`minLength == 7`)
-/// `'<name>.<ext>'` => `_SegmentPattern(['', '.', ''])` (`minLength == 3`)
+/// `'lib<name>.so'` => `_SegmentPattern(['lib', '.so'])` (`_minLength == 7`)
+/// `'<name>.<ext>'` => `_SegmentPattern(['', '.', ''])` (`_minLength == 3`)
 final class _SegmentPattern {
   final List<String> _literals;
   final int _minLength;
 
-  int get paramCount => _literals.length - 1;
+  int get _paramCount => _literals.length - 1;
 
   _SegmentPattern(this._literals)
     : _minLength = _literals.fold(
@@ -43,7 +43,7 @@ final class _SegmentPattern {
       );
 
   /// Matches [segment] and returns captured parameter values in order (an empty
-  /// list when [paramCount] is 0), or `null` on mismatch.
+  /// list when [_paramCount] is 0), or `null` on mismatch.
   ///
   /// Each parameter matches at least one character. Scans separators from right
   /// to left, placing each at the rightmost valid index so earlier parameters
@@ -57,32 +57,32 @@ final class _SegmentPattern {
   /// char:   f  o  o  b  a  r  .  t  a  r  .  g  z  (length 13)
   ///
   /// 1. Setup:
-  ///    minLength = 6 (literals + 1 char for each parameter)
+  ///    _minLength = 6 (literals + 1 char for each parameter)
   ///    prefix = 'foo'
-  ///    suffix = '',
+  ///    suffix = ''
   ///    minStart = 'foo'.length + 1 = 4 (reserves 1 character for <name>)
   ///    cursor = 13 - ''.length (suffix length) = 13
   ///    captures = ['', '']
-  /// 2. Loop i = 1 (paramCount is 2):
-  ///    separator = literals[1] ('.')
+  /// 2. Loop i = 1 (_paramCount is 2):
+  ///    separator = _literals[1] ('.')
   ///    maxStart = cursor - 1 - '.'.length = 11
   ///       (reserves 1 character for <ext> and '.')
   ///    lastIndexOf('.', 11) = 10
   ///    captures[1] = segment.substring(10 + '.'.length = 11, 13) = 'gz'
   /// 3. Finish:
-  ///    captures[0] = segment.substring('foo'.length = 3, 10) = 'bar.tar';
+  ///    captures[0] = segment.substring('foo'.length = 3, 10) = 'bar.tar'
   /// ```
   List<String>? match(String segment) {
     if (segment.length < _minLength) return null;
     final prefix = _literals.first;
-    if (paramCount == 0) return segment == prefix ? const [] : null;
+    if (_paramCount == 0) return segment == prefix ? const [] : null;
     if (!segment.startsWith(prefix)) return null;
     final suffix = _literals.last;
     if (!segment.endsWith(suffix)) return null;
     final minStart = prefix.length + 1;
     var cursor = segment.length - suffix.length;
-    final captures = List<String>.filled(paramCount, '');
-    for (var i = paramCount - 1; i >= 1; i--) {
+    final captures = List<String>.filled(_paramCount, '');
+    for (var i = _paramCount - 1; i >= 1; i--) {
       final separator = _literals[i];
       final maxStart = cursor - 1 - separator.length;
       if (maxStart < minStart) return null;
@@ -102,7 +102,7 @@ final class _SegmentPattern {
 ///
 /// This class implements the logic for matching the path pattern.
 ///
-/// There are two independent code  paths, one for routes with custom regular
+/// There are two independent code paths, one for routes with custom regular
 /// expressions and one for routes without them.
 ///
 /// For example:
