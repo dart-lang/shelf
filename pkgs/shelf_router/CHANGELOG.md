@@ -1,10 +1,11 @@
 ## 1.1.6-wip
 
-* Match default `<param>` segments without backtracking by searching literal
-  separators right to left with string operations, avoiding polynomial ReDoS
-  when a single segment contains multiple default parameters. Leading and
-  trailing default-only segments around custom `<param|REGEXP>` patterns use
-  the same matcher.
+* Match routes that have no `<param|REGEXP>` parameter without `RegExp`.
+  Matching such a route could take time polynomial in the length of the request
+  path when a path segment had several parameters, as in `/files/<name>.<ext>`.
+* Routes that have a `<param|REGEXP>` parameter are still matched with `RegExp`
+  and can still backtrack. Document how to write such routes so that they are
+  matched in linear time.
 
 ## 1.1.5
 

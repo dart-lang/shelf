@@ -326,6 +326,26 @@ void main() {
     notMatch: ['/foo/', '/foo', '/bar/baz'],
   );
 
+  // A route with a custom expression is matched as a whole by a single RegExp,
+  // so a lookaround in the expression can see the rest of the path.
+  testPattern(
+    '/<lang|(?!api/)[a-z]+>/<page>',
+    description: 'lookahead sees the following segment',
+    match: {
+      '/apis/x': {'lang': 'apis', 'page': 'x'},
+    },
+    notMatch: ['/api/x'],
+  );
+
+  testPattern(
+    r'/<section>/<id|(?<=v1/)\d+>',
+    description: 'lookbehind sees the preceding segment',
+    match: {
+      '/v1/42': {'section': 'v1', 'id': '42'},
+    },
+    notMatch: ['/v2/42'],
+  );
+
   // Input lengths below would exceed the test timeout under polynomial
   // backtracking, verifying linear-time matching without flaky timing checks.
   test('matches long adjacent default parameters without backtracking', () {
@@ -366,20 +386,6 @@ void main() {
   test('rejects long 2-parameter path with trailing slash', () {
     final entry = RouterEntry('GET', '/files/<name>.<ext>', () {});
     expect(entry.match('/files/${'a.' * 30000}/'), isNull);
-  });
-
-  test('rejects long trailing default segment after custom regex', () {
-    final entry = RouterEntry(
-      'GET',
-      r'/users/<id|\d+>/<a>-<b>-<c>-<d>Z',
-      () {},
-    );
-    expect(entry.match('/users/42/${'a-' * 2000}aZ!'), isNull);
-  });
-
-  test('rejects long leading default segment before custom regex', () {
-    final entry = RouterEntry('GET', '/<a>-<b>-<c>-<d>Z/<rest|.*>', () {});
-    expect(entry.match('/${'a-' * 2000}aZ!/tail'), isNull);
   });
 
   test('non-capture regex only', () {

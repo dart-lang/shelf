@@ -112,11 +112,23 @@ Handler _removeBody(Handler handler) => (request) {
 /// instead. The default matcher can be overridden with the `notFoundHandler`
 /// constructor parameter.
 ///
-/// Custom `<paramName|REGEXP>` patterns are evaluated with [RegExp], including
-/// any default parameters in the same segment as a custom pattern or between
-/// two custom patterns in the same route. Avoid overlapping or nested
-/// quantifiers in custom patterns when routing untrusted paths; see [RegExp]
-/// for backtracking performance notes.
+/// A route whose parameters are all of the form `<paramName>` is matched in
+/// time linear in the length of the request path.
+///
+/// A route with a `<paramName|REGEXP>` parameter is matched as a whole with
+/// [RegExp], including its `<paramName>` parameters. [RegExp] backtracks, so
+/// matching such a route can take time polynomial or exponential in the length
+/// of the request path, and a client can stall the server with a long request
+/// path. To avoid this in such a route:
+///
+/// * Use at most one parameter per path segment. If a segment needs several,
+///   give all but one a `REGEXP` that cannot match the text between them, for
+///   example `<name>.<ext|[^/.]+>` instead of `<name>.<ext>`.
+/// * Let at most one `REGEXP` match `/`.
+/// * Avoid nested or overlapping quantifiers in a `REGEXP`, such as `(?:a+)+`.
+///
+/// Alternatively, use `<paramName>` and check the value in the handler,
+/// returning [routeNotFound] if the value is not acceptable.
 @sealed
 class Router {
   final _routes = Trie();
