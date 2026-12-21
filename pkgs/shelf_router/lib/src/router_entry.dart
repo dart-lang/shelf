@@ -31,17 +31,16 @@ bool _isNoCapture(String regexp) {
 /// `'lib<name>.so'` => `_SegmentPattern(['lib', '.so'])` (`minLength == 7`)
 /// `'<name>.<ext>'` => `_SegmentPattern(['', '.', ''])` (`minLength == 3`)
 final class _SegmentPattern {
-  /// Literal pieces separating parameters; length is `paramCount + 1`.
-  final List<String> literals;
-  final int minLength;
+  final List<String> _literals;
+  final int _minLength;
 
-  _SegmentPattern(this.literals)
-    : minLength = literals.fold(
-        literals.length - 1,
+  int get paramCount => _literals.length - 1;
+
+  _SegmentPattern(this._literals)
+    : _minLength = _literals.fold(
+        _literals.length - 1,
         (sum, literal) => sum + literal.length,
       );
-
-  int get paramCount => literals.length - 1;
 
   /// Matches [segment] and returns captured parameter values in order (an empty
   /// list when [paramCount] is 0), or `null` on mismatch.
@@ -74,17 +73,17 @@ final class _SegmentPattern {
   ///    captures[0] = segment.substring('foo'.length = 3, 10) = 'bar.tar';
   /// ```
   List<String>? match(String segment) {
-    if (segment.length < minLength) return null;
-    final prefix = literals.first;
+    if (segment.length < _minLength) return null;
+    final prefix = _literals.first;
     if (paramCount == 0) return segment == prefix ? const [] : null;
     if (!segment.startsWith(prefix)) return null;
-    final suffix = literals.last;
+    final suffix = _literals.last;
     if (!segment.endsWith(suffix)) return null;
     final minStart = prefix.length + 1;
     var cursor = segment.length - suffix.length;
     final captures = List<String>.filled(paramCount, '');
     for (var i = paramCount - 1; i >= 1; i--) {
-      final separator = literals[i];
+      final separator = _literals[i];
       final maxStart = cursor - 1 - separator.length;
       if (maxStart < minStart) return null;
       final position = separator.isEmpty
@@ -102,6 +101,9 @@ final class _SegmentPattern {
 /// Entry in the router.
 ///
 /// This class implements the logic for matching the path pattern.
+///
+/// There are two independent code  paths, one for routes with custom regular
+/// expressions and one for routes without them.
 ///
 /// For example:
 ///
