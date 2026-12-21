@@ -4,8 +4,7 @@
   Matching such a route could take time polynomial in the length of the request
   path when a path segment had several parameters, as in `/files/<name>.<ext>`.
   Routes that have a `<param|REGEXP>` parameter are still matched with `RegExp`
-  and can still backtrack. Document how to write such routes so that they are
-  matched in linear time.
+  and can still backtrack.
 
 ## 1.1.5
 
