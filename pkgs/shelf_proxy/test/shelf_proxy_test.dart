@@ -226,6 +226,32 @@ void main() {
       );
     });
 
+    test(
+      'relativizes a Location matching targetPath with a trailing /',
+      () async {
+        await createProxy(
+          (request) => shelf.Response.found('/foo/'),
+          targetPath: '/foo',
+        );
+
+        final response = await get();
+        expect(response.headers, containsPair('location', '/'));
+      },
+    );
+
+    test('absolutizes a Location sharing only a sibling prefix', () async {
+      await createProxy(
+        (request) => shelf.Response.found('/foobar'),
+        targetPath: '/foo',
+      );
+
+      final response = await get();
+      expect(
+        response.headers,
+        containsPair('location', targetUri.resolve('/foobar').toString()),
+      );
+    });
+
     test('absolutizes an unreachable root-relative Location', () async {
       await createProxy(
         (request) => shelf.Response.found('/baz'),
