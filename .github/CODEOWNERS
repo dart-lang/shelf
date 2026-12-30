@@ -1,0 +1,15 @@
+# Below are suggested reviewers for PRs to packages in this repository.
+#
+# These are suggestions; it is fine to have your changes reviewed by someone
+# else.
+
+*                           @kevmoo @brianquinlan
+
+pkgs/shelf                  @kevmoo @brianquinlan
+pkgs/shelf_packages_handler @kevmoo @brianquinlan
+pkgs/shelf_proxy            @kevmoo @brianquinlan
+pkgs/shelf_router           @jonasfj @dart-lang/core-package-admins
+pkgs/shelf_router_generator @jonasfj @dart-lang/core-package-admins
+pkgs/shelf_static           @kevmoo @brianquinlan
+pkgs/shelf_test_handler     @kevmoo @brianquinlan
+pkgs/shelf_web_socket       @kevmoo @brianquinlan
