@@ -1,5 +1,9 @@
 ## 1.2.1
 
+* Use weak comparison for `If-None-Match`, so the strong form of the
+  default weak `ETag` also returns `304 Not Modified`. Commas inside a
+  quoted entity tag are no longer treated as list separators.
+
 * Reject request path segments equal to `.` or `..`, or containing encoded path
   separators (`%2F`, and `%5C` on Windows), `:` on Windows, or NUL bytes with
   `404 Not Found`, even when `serveFilesOutsidePath` is `true` (note: this also

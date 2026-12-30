@@ -289,12 +289,9 @@ Future<Response> _handleFile(
   Response notModifiedResponse() => Response.notModified(headers: cacheHeaders);
 
   if (ifNoneMatch != null) {
-    if (ifNoneMatch == '*') return notModifiedResponse();
-    if (etag != null) {
-      final clientETags = ifNoneMatch.split(',').map((e) => e.trim());
-      if (clientETags.contains(etag)) {
-        return notModifiedResponse();
-      }
+    if (ifNoneMatch.trim() == '*') return notModifiedResponse();
+    if (etag != null && _etagListMatches(ifNoneMatch, etag)) {
+      return notModifiedResponse();
     }
   } else if (ifModifiedSince != null) {
     final fileChangeAtSecResolution = toSecondResolution(stat.modified);
@@ -316,6 +313,32 @@ Future<Response> _handleFile(
         headers: headers..[HttpHeaders.contentLengthHeader] = '${stat.size}',
       );
 }
+
+/// Whether the `If-None-Match` value [header] contains [etag].
+///
+/// Per RFC 9110 section 13.1.2, `If-None-Match` uses the weak comparison
+/// function, so a weak tag (`W/"..."`) matches the strong form of the same
+/// opaque tag and vice versa. Commas inside a quoted opaque tag are part
+/// of the tag, not list separators.
+bool _etagListMatches(String header, String etag) {
+  final opaqueTag = _opaqueTag(etag);
+  var start = 0;
+  var inQuotes = false;
+  for (var i = 0; i <= header.length; i++) {
+    if (i < header.length && header[i] == '"') inQuotes = !inQuotes;
+    if (i == header.length || (header[i] == ',' && !inQuotes)) {
+      if (_opaqueTag(header.substring(start, i).trim()) == opaqueTag) {
+        return true;
+      }
+      start = i + 1;
+    }
+  }
+  return false;
+}
+
+/// The opaque part of an entity tag, without the weak `W/` prefix.
+String _opaqueTag(String etag) =>
+    etag.startsWith('W/') ? etag.substring(2) : etag;
 
 /// Returns the parsed `If-Modified-Since` header of [request], or `null` if
 /// it is absent or not a valid HTTP date.
