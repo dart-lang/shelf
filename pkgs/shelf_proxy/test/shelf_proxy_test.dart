@@ -3,6 +3,7 @@
 // BSD-style license that can be found in the LICENSE file.
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
@@ -118,6 +119,50 @@ void main() {
       await createProxy((request) => shelf.Response.ok('hello, client'));
 
       expect(await http.read(proxyUri), equals('hello, client'));
+    });
+
+    test('can forward a line before the upstream response ends', () async {
+      final body = StreamController<List<int>>();
+      addTearDown(body.close);
+      await createProxy(
+        (request) => shelf.Response.ok(
+          body.stream,
+          context: {'shelf.io.buffer_output': false},
+        ),
+        bufferOutput: false,
+      );
+
+      body.add(utf8.encode('first\n'));
+      final response = await http.Request('GET', proxyUri).send();
+      final lines = StreamIterator(
+        response.stream.transform(utf8.decoder).transform(const LineSplitter()),
+      );
+      expect(await lines.moveNext(), isTrue);
+      expect(lines.current, 'first');
+
+      body.add(utf8.encode('second\n'));
+      await body.close();
+      expect(await lines.moveNext(), isTrue);
+      expect(lines.current, 'second');
+      expect(await lines.moveNext(), isFalse);
+    });
+
+    test('only overrides output buffering when requested', () async {
+      final client = MockClient((_) async => http.Response('ok', 200));
+      final uri = Uri.parse('http://localhost/');
+      final defaultHandler = proxyHandler(uri, client: client);
+      final response = await defaultHandler(shelf.Request('GET', uri));
+      expect(response.context, isNot(contains('shelf.io.buffer_output')));
+
+      for (final bufferOutput in [true, false]) {
+        final handler = proxyHandler(
+          uri,
+          client: client,
+          bufferOutput: bufferOutput,
+        );
+        final response = await handler(shelf.Request('GET', uri));
+        expect(response.context['shelf.io.buffer_output'], bufferOutput);
+      }
     });
 
     test('adjusts the Host header for the target server', () async {
@@ -248,13 +293,17 @@ void main() {
 ///
 /// [targetPath] is the root-relative path on the target server to proxy to. It
 /// defaults to `/`.
-Future<void> createProxy(shelf.Handler handler, {String? targetPath}) async {
+Future<void> createProxy(
+  shelf.Handler handler, {
+  String? targetPath,
+  bool? bufferOutput,
+}) async {
   handler = expectAsync1(handler, reason: 'target server handler');
   final targetServer = await shelf_io.serve(handler, 'localhost', 0);
   targetUri = Uri.parse('http://localhost:${targetServer.port}');
   if (targetPath != null) targetUri = targetUri.resolve(targetPath);
   final proxyServerHandler = expectAsync1(
-    proxyHandler(targetUri),
+    proxyHandler(targetUri, bufferOutput: bufferOutput),
     reason: 'proxy server handler',
   );
 

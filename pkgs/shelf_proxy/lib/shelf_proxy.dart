@@ -22,7 +22,16 @@ import 'package:shelf/shelf.dart';
 ///
 /// [proxyName] is used in headers to identify this proxy. It should be a valid
 /// HTTP token or a hostname. It defaults to `shelf_proxy`.
-Handler proxyHandler(Object url, {http.Client? client, String? proxyName}) {
+///
+/// Set [bufferOutput] to false to forward streamed responses such as
+/// server-sent events without buffering in `shelf_io`. If omitted, the
+/// adapter's default applies.
+Handler proxyHandler(
+  Object url, {
+  http.Client? client,
+  String? proxyName,
+  bool? bufferOutput,
+}) {
   Uri uri;
   if (url is String) {
     uri = Uri.parse(url);
@@ -117,6 +126,9 @@ Handler proxyHandler(Object url, {http.Client? client, String? proxyName}) {
       clientResponse.statusCode,
       body: clientResponse.stream,
       headers: headersAll,
+      context: bufferOutput == null
+          ? null
+          : {'shelf.io.buffer_output': bufferOutput},
     );
   };
 }
