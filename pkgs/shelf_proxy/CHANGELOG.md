@@ -1,5 +1,6 @@
 ## 1.0.6-wip
 
+* Add a `bufferOutput` option to `proxyHandler` for streaming responses.
 * Require Dart `^3.9.0`.
 
 ## 1.0.5
