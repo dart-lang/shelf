@@ -13,7 +13,6 @@ environment:
 
 dependencies:
   http: ^1.2.0
-  path: ^1.8.0
   shelf: ^1.0.0
 
 dev_dependencies:

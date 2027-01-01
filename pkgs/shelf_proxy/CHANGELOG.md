@@ -1,5 +1,6 @@
 ## 1.0.6-wip
 
+* Preserve trailing slashes, queries, and fragments when rewriting redirects.
 * Require Dart `^3.9.0`.
 
 ## 1.0.5

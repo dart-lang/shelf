@@ -5,7 +5,6 @@
 import 'dart:async';
 
 import 'package:http/http.dart' as http;
-import 'package:path/path.dart' as p;
 import 'package:shelf/shelf.dart';
 
 /// A handler that proxies requests to [url].
@@ -33,6 +32,8 @@ Handler proxyHandler(Object url, {http.Client? client, String? proxyName}) {
   }
   final nonNullClient = client ?? http.Client();
   proxyName ??= 'shelf_proxy';
+  final target = '${uri.scheme}://${uri.authority}${uri.path}';
+  final targetPrefix = target.endsWith('/') ? target : '$target/';
 
   return (serverRequest) async {
     // TODO(nweiz): Support WebSocket requests.
@@ -104,10 +105,12 @@ Handler proxyHandler(Object url, {http.Client? client, String? proxyName}) {
     // than the destination server, if possible.
     if (clientResponse.isRedirect && headers.containsKey('location')) {
       final location = requestUrl.resolve(headers['location']!).toString();
-      if (p.url.isWithin(uri.toString(), location)) {
-        headersAll['location'] = [
-          '/${p.url.relative(location, from: uri.toString())}',
-        ];
+      // Strip only the target prefix. Normalizing the whole URL as a path
+      // loses trailing slashes and can change the query and fragment.
+      // Keep the absolute URL if stripping would produce a new authority.
+      if (location.startsWith(targetPrefix) &&
+          !location.startsWith('/', targetPrefix.length)) {
+        headersAll['location'] = [location.substring(targetPrefix.length - 1)];
       } else {
         headersAll['location'] = [location];
       }
