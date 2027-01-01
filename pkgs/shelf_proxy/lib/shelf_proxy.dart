@@ -69,9 +69,17 @@ Handler proxyHandler(Object url, {http.Client? client, String? proxyName}) {
         .ignore();
     final clientResponse = await nonNullClient.send(clientRequest);
     final headers = clientResponse.headers;
-    final headersAll = Map<String, List<String>>.from(
-      clientResponse.headersSplitValues,
-    );
+
+    // The Set-Cookie header is special: each cookie must be sent as a separate
+    // header, while other headers are forwarded as a single value, since some
+    // of them, such as Date, contain commas.
+    // See https://datatracker.ietf.org/doc/html/rfc6265#section-3
+    final headersAll = <String, List<String>>{
+      for (final MapEntry(:key, :value) in headers.entries) key: [value],
+    };
+    if (clientResponse.headersSplitValues['set-cookie'] case final cookies?) {
+      headersAll['set-cookie'] = cookies;
+    }
 
     // Add a Via header. See
     // http://www.w3.org/Protocols/rfc2616/rfc2616-sec14.html#sec14.45
