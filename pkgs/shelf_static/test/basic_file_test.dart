@@ -288,6 +288,40 @@ void main() {
       expect(response2.statusCode, HttpStatus.notModified);
     });
 
+    test('strong form of a weak etag', () async {
+      final handler = createStaticHandler(d.sandbox);
+
+      final response1 = await makeRequest(handler, '/root.txt');
+      final etag = response1.headers[HttpHeaders.etagHeader]!;
+      // The default etag is weak (W/"..."). If-None-Match uses weak
+      // comparison, so the strong form of the same tag must also match.
+      expect(etag, startsWith('W/'));
+      final headers = {HttpHeaders.ifNoneMatchHeader: etag.substring(2)};
+
+      final response2 = await makeRequest(
+        handler,
+        '/root.txt',
+        headers: headers,
+      );
+      expect(response2.statusCode, HttpStatus.notModified);
+    });
+
+    test('etag containing a comma in a list', () async {
+      final handler = createStaticHandler(
+        d.sandbox,
+        generateETag: (file, stat) => '"a,b"',
+      );
+
+      final headers = {HttpHeaders.ifNoneMatchHeader: '"other", "a,b"'};
+
+      final response = await makeRequest(
+        handler,
+        '/root.txt',
+        headers: headers,
+      );
+      expect(response.statusCode, HttpStatus.notModified);
+    });
+
     test('wildcard etag', () async {
       final handler = createStaticHandler(d.sandbox);
 
