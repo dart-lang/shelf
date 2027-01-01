@@ -310,7 +310,7 @@ Future<Response> _handleFile(
     HttpHeaders.contentTypeHeader: ?contentType,
   };
 
-  return _fileRangeResponse(request, file, stat.size, headers) ??
+  return _fileRangeResponse(request, file, stat, etag, headers) ??
       Response.ok(
         request.method == 'HEAD' ? null : file.openRead(),
         headers: headers..[HttpHeaders.contentLengthHeader] = '${stat.size}',
@@ -346,11 +346,17 @@ final _bytesMatcher = RegExp(r'^bytes=(\d*)-(\d*)$');
 Response? _fileRangeResponse(
   Request request,
   File file,
-  int actualLength,
+  FileStat stat,
+  String? etag,
   Map<String, Object> headers,
 ) {
+  final actualLength = stat.size;
   final range = request.headers[HttpHeaders.rangeHeader];
   if (range == null) return null;
+  // Per RFC 9110 § 13.1.5, the Range header field must be ignored if the
+  // If-Range condition evaluates to false, so that a resumed download does
+  // not mix slices of two different versions of the file.
+  if (!_ifRangeMatches(request, etag, stat.modified)) return null;
   final matches = _bytesMatcher.firstMatch(range);
   // Ignore ranges other than bytes
   if (matches == null) return null;
@@ -410,4 +416,28 @@ Response? _fileRangeResponse(
       ..[HttpHeaders.contentLengthHeader] = (end - start + 1).toString()
       ..[HttpHeaders.contentRangeHeader] = 'bytes $start-$end/$actualLength',
   );
+}
+
+/// Whether the `If-Range` header of [request] matches the current version
+/// of the file, identified by [etag] and [modified].
+///
+/// Returns `true` if the request has no `If-Range` header. Otherwise, per
+/// RFC 9110 § 13.1.5: an entity-tag value must match [etag] using the strong
+/// comparison function (a weak entity-tag never matches), and an HTTP-date
+/// value must exactly match the file's `Last-Modified` value.
+bool _ifRangeMatches(Request request, String? etag, DateTime modified) {
+  final ifRange = request.headers[HttpHeaders.ifRangeHeader];
+  if (ifRange == null) return true;
+  final value = ifRange.trim();
+  if (value.startsWith('"') || value.startsWith('W/"')) {
+    return etag != null &&
+        !value.startsWith('W/') &&
+        !etag.startsWith('W/') &&
+        value == etag;
+  }
+  try {
+    return parseHttpDate(value).isAtSameMomentAs(toSecondResolution(modified));
+  } on FormatException {
+    return false;
+  }
 }

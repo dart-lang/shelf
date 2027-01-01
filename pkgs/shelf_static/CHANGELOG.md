@@ -1,3 +1,10 @@
+## 1.2.2
+
+* Honor the `If-Range` header: if its entity-tag or HTTP-date value does not
+  match the current file, ignore the `Range` header and serve the full file
+  with `200 OK` instead of a `206 Partial Content` slice, per RFC 9110
+  section 13.1.5.
+
 ## 1.2.1
 
 * Reject request path segments equal to `.` or `..`, or containing encoded path

@@ -268,6 +268,85 @@ void main() {
       expect(response.contentLength, equals(1));
       expect(response.readAsString(), completion(equals('s')));
     });
+
+    group('with an If-Range header', () {
+      test('ignores the range if the date does not match', () async {
+        final handler = createFileHandler(p.join(d.sandbox, 'file.txt'));
+        final response = await makeRequest(
+          handler,
+          '/file.txt',
+          headers: {
+            'range': 'bytes=0-3',
+            'if-range': 'Wed, 01 Jan 2020 00:00:00 GMT',
+          },
+        );
+        expect(response.statusCode, equals(HttpStatus.ok));
+        expect(response.headers[HttpHeaders.contentRangeHeader], isNull);
+        expect(response.readAsString(), completion(equals('contents')));
+      });
+
+      test('serves the range if the date matches Last-Modified', () async {
+        final handler = createFileHandler(p.join(d.sandbox, 'file.txt'));
+        final first = await makeRequest(handler, '/file.txt');
+        final response = await makeRequest(
+          handler,
+          '/file.txt',
+          headers: {
+            'range': 'bytes=0-3',
+            'if-range': first.headers[HttpHeaders.lastModifiedHeader]!,
+          },
+        );
+        expect(response.statusCode, equals(HttpStatus.partialContent));
+        expect(
+          response.headers[HttpHeaders.contentRangeHeader],
+          equals('bytes 0-3/8'),
+        );
+        expect(response.readAsString(), completion(equals('cont')));
+      });
+
+      test('serves the range if a strong ETag matches', () async {
+        final handler = createFileHandler(
+          p.join(d.sandbox, 'file.txt'),
+          generateETag: (file, stat) => '"strong-etag"',
+        );
+        final response = await makeRequest(
+          handler,
+          '/file.txt',
+          headers: {'range': 'bytes=0-3', 'if-range': '"strong-etag"'},
+        );
+        expect(response.statusCode, equals(HttpStatus.partialContent));
+        expect(response.readAsString(), completion(equals('cont')));
+      });
+
+      test('ignores the range if the ETag does not match', () async {
+        final handler = createFileHandler(
+          p.join(d.sandbox, 'file.txt'),
+          generateETag: (file, stat) => '"strong-etag"',
+        );
+        final response = await makeRequest(
+          handler,
+          '/file.txt',
+          headers: {'range': 'bytes=0-3', 'if-range': '"other-etag"'},
+        );
+        expect(response.statusCode, equals(HttpStatus.ok));
+        expect(response.readAsString(), completion(equals('contents')));
+      });
+
+      test('ignores the range for a weak ETag', () async {
+        final handler = createFileHandler(p.join(d.sandbox, 'file.txt'));
+        final first = await makeRequest(handler, '/file.txt');
+        final response = await makeRequest(
+          handler,
+          '/file.txt',
+          headers: {
+            'range': 'bytes=0-3',
+            'if-range': first.headers[HttpHeaders.etagHeader]!,
+          },
+        );
+        expect(response.statusCode, equals(HttpStatus.ok));
+        expect(response.readAsString(), completion(equals('contents')));
+      });
+    });
   });
 
   group('throws an ArgumentError for', () {
